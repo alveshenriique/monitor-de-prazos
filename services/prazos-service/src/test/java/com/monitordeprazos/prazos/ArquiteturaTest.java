@@ -19,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Regras da seção 3 do planejamento e da seção Arquitetura do CLAUDE.md.
- * As regras aceitam pacotes vazios enquanto o núcleo ainda não tem classes.
+ * As regras que se aplicam a domain não aceitam pacote vazio: um erro no nome do pacote faria a regra passar
+ * sem verificar nada. As demais aceitam pacotes vazios até as camadas correspondentes terem classes.
  */
 @AnalyzeClasses(packages = ArquiteturaTest.BASE, importOptions = ImportOption.DoNotIncludeTests.class)
 class ArquiteturaTest {
@@ -34,8 +35,7 @@ class ArquiteturaTest {
     @ArchTest
     static final ArchRule domainDependeApenasDeJava = classes()
             .that().resideInAPackage(DOMAIN)
-            .should().onlyDependOnClassesThat().resideInAnyPackage("java..", DOMAIN)
-            .allowEmptyShould(true);
+            .should().onlyDependOnClassesThat().resideInAnyPackage("java..", DOMAIN);
 
     @ArchTest
     static final ArchRule applicationDependeDeDomainEApenasDeTransactional = classes()
@@ -62,8 +62,7 @@ class ArquiteturaTest {
     @ArchTest
     static final ArchRule domainEApplicationNaoSaoBeans = noClasses()
             .that().resideInAnyPackage(DOMAIN, APPLICATION)
-            .should().beMetaAnnotatedWith(Component.class)
-            .allowEmptyShould(true);
+            .should().beMetaAnnotatedWith(Component.class);
 
     @ArchTest
     static final ArchRule semInjecaoPorCampo = NO_CLASSES_SHOULD_USE_FIELD_INJECTION
