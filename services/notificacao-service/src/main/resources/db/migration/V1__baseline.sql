@@ -1,0 +1,3 @@
+-- Migração inicial do notificacao-service.
+-- Marca o ponto de partida do versionamento do schema com Flyway.
+-- As tabelas de notificação e de eventos processados chegam na fase 5.
