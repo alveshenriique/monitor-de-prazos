@@ -66,4 +66,39 @@ Hexagonal em cada serviço. Estrutura de pacotes e regras na seção 3 do planej
 
 ## Comandos
 
-Preencher na fase 1 com os comandos reais de build, testes e subida do ambiente.
+Depois de clonar, ative os hooks do repositório:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Build e testes de um serviço, executados em `services/prazos-service` ou `services/notificacao-service`. Precisa de Docker para o Testcontainers:
+
+```bash
+./mvnw verify
+./mvnw test -Dtest=ArquiteturaTest
+```
+
+Ambiente local, executado na raiz do repositório:
+
+```bash
+cp infra/.env.example infra/.env
+docker compose -f infra/docker-compose.yml --env-file infra/.env up -d --build --wait
+docker compose -f infra/docker-compose.yml --env-file infra/.env ps
+docker compose -f infra/docker-compose.yml --env-file infra/.env down -v
+```
+
+Endereços no host com o `.env.example` padrão:
+
+- prazos-service: `http://localhost:8081/actuator/health`
+- notificacao-service: `http://localhost:8082/actuator/health`
+- Kafka UI: `http://localhost:8080`
+- Kafka: `localhost:9094`
+- Postgres: `localhost:5433`
+
+Inspeção do ambiente:
+
+```bash
+docker compose -f infra/docker-compose.yml --env-file infra/.env exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+docker compose -f infra/docker-compose.yml --env-file infra/.env exec postgres psql -U postgres -c '\l'
+```
