@@ -124,32 +124,56 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 ### Portas de saída testadas com fakes em memória
 
 - **Decisão:** testes de casos de uso usam implementações fake em memória das portas de saída, escritas no próprio código de teste. A regra está na seção Testes do CLAUDE.md.
-- **Alternativa descartada:** mocks com Mockito, como sugere a skill `testing-patterns`.
+- **Alternativa descartada:** mocks com Mockito, como sugeria a skill `testing-patterns`, removida do repositório nesta fase.
 - **Motivo:** um fake se comporta como a implementação real, guarda estado e deixa o teste verificar o resultado em vez da sequência de chamadas. Testes com mocks ficam presos aos detalhes de implementação e quebram em refatorações que não mudam o comportamento. O mesmo fake serve a vários testes e documenta o contrato da porta.
+
+### Resultado conservador
+
+- **Decisão:** quando uma regra admite mais de uma leitura, o cálculo escolhe a que produz o vencimento mais cedo.
+- **Alternativa descartada:** escolher caso a caso a leitura mais comum, sem um critério geral.
+- **Motivo:** um vencimento calculado antes do correto custa um dia de folga ao escritório; um vencimento calculado depois do correto pode custar a perda do prazo. O critério orienta as decisões sobre recesso e suspensões abaixo.
 
 ### Precedência dos motivos de um dia desconsiderado
 
-- **Decisão:** quando um dia tem mais de um motivo para ficar fora da contagem, vale o primeiro desta ordem: fim de semana, feriado nacional, feriado forense, recesso e suspensão. A ordem é a das constantes de `MotivoDesconsideracao`.
+- **Decisão:** quando um dia tem mais de um motivo, vale o primeiro desta ordem: fim de semana, feriado nacional, feriado forense, recesso, suspensão de prazo e expediente alterado. A ordem é a das constantes de `MotivoDesconsideracao`.
 - **Alternativa descartada:** devolver todos os motivos de cada dia, ou dar prioridade ao recesso para agrupar o período inteiro sob um só motivo.
-- **Motivo:** um único motivo por dia simplifica o painel e o evento. A ordem vai do motivo mais permanente ao mais específico, então um sábado dentro de uma suspensão aparece como fim de semana, porque ficaria fora da contagem de qualquer jeito.
+- **Motivo:** um único motivo por dia simplifica o painel e o evento. A ordem vai do motivo mais restritivo ao menos restritivo, então o efeito de um dia é sempre o do seu motivo mais forte: um domingo no recesso não permite publicação, e uma indisponibilidade cadastrada num feriado não muda nada.
 
 ### Alcance da lista de dias desconsiderados
 
-- **Decisão:** a lista do `Prazo` traz todos os dias sem contagem do dia seguinte à disponibilização até o vencimento, em ordem cronológica.
-- **Alternativa descartada:** listar só os dias entre o início da contagem e o vencimento.
-- **Motivo:** o painel precisa explicar a data inteira. Um feriado entre a disponibilização e a publicação, como o Carnaval no caso C03, também desloca o vencimento.
+- **Decisão:** a lista do `Prazo` traz, em ordem cronológica, os dias entre a disponibilização e o vencimento que não são a publicação nem um dia contado. Cada dia desse intervalo é exatamente uma destas três coisas.
+- **Alternativa descartada:** listar todos os dias sem contagem do intervalo, ou só os dias entre o início e o vencimento.
+- **Motivo:** o painel precisa explicar a data inteira, inclusive o que deslocou a publicação, como o Carnaval no caso C03. Com o recesso permitindo publicação, a publicação pode cair num dia de recesso, e listá-la como desconsiderada confundiria. A partição em três conjuntos vira um invariante testável.
 
-### Recesso como dia não útil para publicação e início
+### Recesso suspende a contagem, não a publicação
 
-- **Decisão:** os dias de 20 de dezembro a 20 de janeiro não servem como data de publicação nem como início da contagem. Uma intimação disponibilizada no recesso se considera publicada no primeiro dia útil depois de 20 de janeiro.
-- **Alternativa descartada:** tratar o recesso apenas como suspensão da contagem, aceitando a publicação dentro dele.
-- **Motivo:** segue o enunciado da fase, que trata o recesso como período sem contagem. O art. 220 do CPC fala em suspensão do curso do prazo, e há tribunais com expediente e publicações entre 7 e 20 de janeiro, então a interpretação foi listada para a revisão jurídica.
+- **Decisão:** de 20 de dezembro a 20 de janeiro a disponibilização e a publicação seguem os dias com expediente normais. Se o início da contagem cair no recesso, ele passa para o primeiro dia útil depois do período.
+- **Alternativa descartada:** a primeira versão desta fase, que tratava o recesso como dia não útil também para a publicação. Uma intimação disponibilizada no recesso era considerada publicada em 21 de janeiro, e a contagem começava em 22 de janeiro.
+- **Motivo:** o art. 220 do CPC suspende o curso do prazo, não o expediente, e há tribunais que publicam normalmente no período. A primeira versão podia indicar vencimento um dia depois do correto, como em C13 e C14, que venciam em 28/01/2027 e passaram a vencer em 27/01/2027. A regra nova é conservadora.
+
+### Dois tipos de suspensão cadastrada
+
+- **Decisão:** `Suspensao` tem um `TipoSuspensao`. A suspensão de prazo, para feriado local ou portaria do tribunal, tira o dia da contagem. O expediente alterado, para indisponibilidade do sistema ou expediente reduzido, só tem efeito no dia do início ou do vencimento, que é prorrogado para o próximo dia útil; no meio da contagem o dia conta normalmente. Nenhum dos dois impede a publicação.
+- **Alternativa descartada:** um único tipo de suspensão que sempre tira o dia da contagem, como na primeira versão desta fase.
+- **Motivo:** o art. 224, § 1º, do CPC e a Resolução CNJ 185/2013 só prorrogam o começo e o vencimento do prazo quando há indisponibilidade ou expediente alterado nesses dias. Tirar da contagem uma indisponibilidade no meio do prazo empurraria o vencimento para depois do correto. Não impedir a publicação também segue o critério conservador.
+
+### Efeito de cada motivo no próprio enum
+
+- **Decisão:** cada constante de `MotivoDesconsideracao` carrega o seu efeito: sem expediente, suspende a contagem ou prorroga início e vencimento. O `CalendarioForense` responde a três perguntas separadas: `permitePublicacao`, `contaNoPrazo` e `isDiaUtil`, este para o dia útil pleno que pode ser início ou vencimento.
+- **Alternativa descartada:** testar motivos específicos dentro da calculadora, com uma lista de exceções para cada etapa.
+- **Motivo:** a calculadora fica igual para todos os motivos, e um motivo novo só precisa declarar o seu efeito. A tabela de tipos de dia em docs/REGRAS-DE-PRAZO.md espelha esses efeitos.
 
 ### Calendário de feriados simplificado
 
-- **Decisão:** a Sexta-feira Santa entra como feriado nacional. Segunda e terça de Carnaval e Corpus Christi entram como feriados forenses padrão. A quarta-feira de Cinzas e os demais dias da Semana Santa são dias úteis. Diferenças de cada tribunal entram como suspensões cadastradas.
-- **Alternativa descartada:** um calendário por tribunal, com os feriados da Lei 5.010/1966 para a Justiça Federal.
-- **Motivo:** o escopo da fase é o núcleo das regras. Calendários por tribunal ficam listados como evolução em docs/REGRAS-DE-PRAZO.md.
+- **Decisão:** Carnaval, Sexta-feira Santa e Corpus Christi são feriados forenses padrão. A quarta-feira de Cinzas é expediente alterado padrão. Os demais dias da Semana Santa são dias úteis. Diferenças de cada tribunal entram como suspensões cadastradas.
+- **Alternativa descartada:** tratar a Sexta-feira Santa como feriado nacional, como na primeira versão desta fase, ou montar um calendário por tribunal, com os feriados da Lei 5.010/1966 para a Justiça Federal.
+- **Motivo:** nenhum desses dias é feriado nacional por lei federal: a Sexta-feira Santa e o Corpus Christi são feriados religiosos municipais pela Lei 9.093/1995, art. 2º. Calendários por tribunal ficam listados como evolução em docs/REGRAS-DE-PRAZO.md.
+
+### Vigência do 20 de novembro
+
+- **Decisão:** o 20 de novembro só é feriado nacional a partir de 2024. Os demais feriados nacionais fixos valem para qualquer ano.
+- **Alternativa descartada:** aplicar o 20 de novembro a todos os anos, como na primeira versão desta fase, ou modelar a vigência histórica de todos os feriados.
+- **Motivo:** a Lei 14.759 é de dezembro de 2023, e prazos de 2023 ainda aparecem em processos em curso. Os outros feriados fixos existem há décadas, então a vigência histórica deles fica como evolução.
 
 ### Algoritmo da Páscoa
 
@@ -171,15 +195,15 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 
 ### Situação do dia como tipo selado
 
-- **Decisão:** `CalendarioForense.situacao` devolve `SituacaoDoDia`, uma interface selada com `DiaUtil` e `DiaDesconsiderado`. O `Prazo` reaproveita `DiaDesconsiderado` na lista de dias sem contagem.
-- **Alternativa descartada:** um `boolean` para dia útil e um método separado para o motivo.
-- **Motivo:** o resultado é um conjunto fechado de casos, como pede o CLAUDE.md, e o motivo nunca fica separado da data.
+- **Decisão:** `CalendarioForense.situacao` devolve `SituacaoDoDia`, uma interface selada com `DiaUtil` e `DiaComRestricao`. O `Prazo` usa outro tipo, `DiaDesconsiderado`, na lista de dias sem contagem.
+- **Alternativa descartada:** reaproveitar o mesmo tipo no calendário e no prazo, como na primeira versão desta fase.
+- **Motivo:** com o expediente alterado, um dia com restrição pode ser contado no meio do prazo, então ele não é necessariamente desconsiderado. A restrição é um fato do calendário; o dia desconsiderado é um resultado do cálculo.
 
 ### Testes de invariantes
 
-- **Decisão:** um teste parametrizado por combinação de prazo, 1, 5 ou 15 dias, e calendário, com ou sem suspensões. Cada combinação percorre todas as 730 datas de 2026 e 2027 e reúne as falhas com `SoftAssertions`.
+- **Decisão:** um teste parametrizado por combinação de prazo, 1, 5 ou 15 dias, e calendário, com ou sem suspensões dos dois tipos. Cada combinação percorre as 730 datas de 2026 e 2027 e confere: vencimento e início em dia útil pleno, início depois da publicação, publicação no primeiro dia com expediente, quantidade de dias contados igual ao prazo, partição do intervalo em publicação, dias contados e desconsiderados, expediente alterado desconsiderado só nas pontas do prazo e recesso que nunca desloca a publicação. As falhas são reunidas com `SoftAssertions`.
 - **Alternativa descartada:** um caso parametrizado por data, o que daria mais de 4 mil casos no relatório.
-- **Motivo:** o relatório fica legível e o `SoftAssertions` ainda mostra todas as datas que falharem, com a regra violada e o artigo de lei.
+- **Motivo:** o relatório fica legível e o `SoftAssertions` ainda mostra todas as datas que falharem, com a regra violada e o artigo de lei. As regras novas foram validadas também com mutações no código: cada mutação fez falhar exatamente os casos da tabela que exercitam a regra alterada.
 
 ### ArchUnit sem pacote vazio no domain
 
