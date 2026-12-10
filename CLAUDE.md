@@ -1,5 +1,9 @@
 # Monitor de Prazos
 
+## Idioma
+
+Responda sempre em português do Brasil, inclusive resumos, perguntas e mensagens de commit.
+
 Sistema orientado a eventos para cálculo e monitoramento de prazos processuais. Java 21, Spring Boot, Kafka, PostgreSQL e React.
 
 O planejamento completo está em `docs/PLANEJAMENTO.md`. Leia antes de começar qualquer fase.
