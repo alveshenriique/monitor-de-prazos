@@ -19,8 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Regras da seção 3 do planejamento e da seção Arquitetura do CLAUDE.md.
- * As regras que se aplicam a domain não aceitam pacote vazio: um erro no nome do pacote faria a regra passar
- * sem verificar nada. As demais aceitam pacotes vazios até as camadas correspondentes terem classes.
+ * Nenhuma regra aceita pacote vazio: um erro no nome do pacote faria a regra passar sem verificar nada.
  */
 @AnalyzeClasses(packages = ArquiteturaTest.BASE, importOptions = ImportOption.DoNotIncludeTests.class)
 class ArquiteturaTest {
@@ -44,20 +43,17 @@ class ArquiteturaTest {
                     resideInAnyPackage("java..", DOMAIN, APPLICATION),
                     type(Transactional.class),
                     type(Propagation.class),
-                    type(Isolation.class)))
-            .allowEmptyShould(true);
+                    type(Isolation.class)));
 
     @ArchTest
     static final ArchRule adaptersNaoDependemUmDoOutro = slices()
             .matching(BASE + ".adapter.(*).(*)..")
-            .should().notDependOnEachOther()
-            .allowEmptyShould(true);
+            .should().notDependOnEachOther();
 
     @ArchTest
     static final ArchRule adaptersUsamApenasPortasDaApplication = noClasses()
             .that().resideInAPackage(ADAPTER)
-            .should().dependOnClassesThat().resideInAnyPackage(APPLICATION_SERVICE, CONFIG)
-            .allowEmptyShould(true);
+            .should().dependOnClassesThat().resideInAnyPackage(APPLICATION_SERVICE, CONFIG);
 
     @ArchTest
     static final ArchRule domainEApplicationNaoSaoBeans = noClasses()
@@ -65,8 +61,7 @@ class ArquiteturaTest {
             .should().beMetaAnnotatedWith(Component.class);
 
     @ArchTest
-    static final ArchRule semInjecaoPorCampo = NO_CLASSES_SHOULD_USE_FIELD_INJECTION
-            .allowEmptyShould(true);
+    static final ArchRule semInjecaoPorCampo = NO_CLASSES_SHOULD_USE_FIELD_INJECTION;
 
     @ArchTest
     static final ArchRule datasApenasComJavaTime = noClasses()
