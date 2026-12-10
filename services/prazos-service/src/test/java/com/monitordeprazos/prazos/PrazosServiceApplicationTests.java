@@ -32,11 +32,11 @@ class PrazosServiceApplicationTests {
     }
 
     @Test
-    void migracaoInicialAplicadaNoPostgres() {
+    void migracoesAplicadasNoPostgres() {
         var info = flyway.info();
 
         assertThat(info.current()).isNotNull();
-        assertThat(info.current().getVersion().getVersion()).isEqualTo("1");
+        assertThat(info.current().getVersion().getVersion()).isEqualTo("2");
         assertThat(info.pending()).isEmpty();
     }
 
