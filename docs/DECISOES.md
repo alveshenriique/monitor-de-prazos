@@ -118,3 +118,71 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Decisão:** os starters de teste gerados foram mantidos, inclusive o `spring-boot-starter-kafka-test`.
 - **Alternativa descartada:** remover o starter de teste do Kafka.
 - **Motivo:** ele traz utilitários como o `KafkaTestUtils`, úteis nos testes com o Kafka do Testcontainers. O `@EmbeddedKafka`, que vem no mesmo pacote, não será usado, porque o CLAUDE.md pede Kafka real nos testes de integração.
+
+## Fase 2: Núcleo de prazos
+
+### Portas de saída testadas com fakes em memória
+
+- **Decisão:** testes de casos de uso usam implementações fake em memória das portas de saída, escritas no próprio código de teste. A regra está na seção Testes do CLAUDE.md.
+- **Alternativa descartada:** mocks com Mockito, como sugere a skill `testing-patterns`.
+- **Motivo:** um fake se comporta como a implementação real, guarda estado e deixa o teste verificar o resultado em vez da sequência de chamadas. Testes com mocks ficam presos aos detalhes de implementação e quebram em refatorações que não mudam o comportamento. O mesmo fake serve a vários testes e documenta o contrato da porta.
+
+### Precedência dos motivos de um dia desconsiderado
+
+- **Decisão:** quando um dia tem mais de um motivo para ficar fora da contagem, vale o primeiro desta ordem: fim de semana, feriado nacional, feriado forense, recesso e suspensão. A ordem é a das constantes de `MotivoDesconsideracao`.
+- **Alternativa descartada:** devolver todos os motivos de cada dia, ou dar prioridade ao recesso para agrupar o período inteiro sob um só motivo.
+- **Motivo:** um único motivo por dia simplifica o painel e o evento. A ordem vai do motivo mais permanente ao mais específico, então um sábado dentro de uma suspensão aparece como fim de semana, porque ficaria fora da contagem de qualquer jeito.
+
+### Alcance da lista de dias desconsiderados
+
+- **Decisão:** a lista do `Prazo` traz todos os dias sem contagem do dia seguinte à disponibilização até o vencimento, em ordem cronológica.
+- **Alternativa descartada:** listar só os dias entre o início da contagem e o vencimento.
+- **Motivo:** o painel precisa explicar a data inteira. Um feriado entre a disponibilização e a publicação, como o Carnaval no caso C03, também desloca o vencimento.
+
+### Recesso como dia não útil para publicação e início
+
+- **Decisão:** os dias de 20 de dezembro a 20 de janeiro não servem como data de publicação nem como início da contagem. Uma intimação disponibilizada no recesso se considera publicada no primeiro dia útil depois de 20 de janeiro.
+- **Alternativa descartada:** tratar o recesso apenas como suspensão da contagem, aceitando a publicação dentro dele.
+- **Motivo:** segue o enunciado da fase, que trata o recesso como período sem contagem. O art. 220 do CPC fala em suspensão do curso do prazo, e há tribunais com expediente e publicações entre 7 e 20 de janeiro, então a interpretação foi listada para a revisão jurídica.
+
+### Calendário de feriados simplificado
+
+- **Decisão:** a Sexta-feira Santa entra como feriado nacional. Segunda e terça de Carnaval e Corpus Christi entram como feriados forenses padrão. A quarta-feira de Cinzas e os demais dias da Semana Santa são dias úteis. Diferenças de cada tribunal entram como suspensões cadastradas.
+- **Alternativa descartada:** um calendário por tribunal, com os feriados da Lei 5.010/1966 para a Justiça Federal.
+- **Motivo:** o escopo da fase é o núcleo das regras. Calendários por tribunal ficam listados como evolução em docs/REGRAS-DE-PRAZO.md.
+
+### Algoritmo da Páscoa
+
+- **Decisão:** implementação própria do algoritmo de Meeus, Jones e Butcher para o calendário gregoriano, válida a partir de 1583.
+- **Alternativa descartada:** uma tabela fixa de datas da Páscoa ou uma biblioteca externa.
+- **Motivo:** a tabela exigiria manutenção a cada ano, e o domínio só pode depender de `java.*`. O algoritmo é conferido contra oito datas conhecidas e contra a propriedade de que a Páscoa cai sempre num domingo entre 22 de março e 25 de abril, de 1900 a 2100.
+
+### Formato do número do processo
+
+- **Decisão:** `NumeroProcesso` aceita apenas o formato com máscara NNNNNNN-DD.AAAA.J.TR.OOOO e confere o dígito verificador pelo módulo 97, calculado dígito a dígito com `int`.
+- **Alternativa descartada:** aceitar também os 20 dígitos sem máscara, e calcular o resto com `BigInteger`.
+- **Motivo:** um único formato no domínio evita ambiguidade; se um adaptador receber o número sem máscara, ele formata antes de criar o objeto. O cálculo dígito a dígito dá o mesmo resultado sem alocar números grandes.
+
+### Exceções de domínio
+
+- **Decisão:** `DominioException` é uma classe abstrata selada que permite apenas `NumeroProcessoInvalidoException`, `PublicacaoInvalidaException` e `SuspensaoInvalidaException`. Dados de entrada ausentes ou inválidos geram essas exceções. Nulos em objetos montados pelo próprio domínio, como `Prazo`, geram `NullPointerException`, porque indicam erro de programação.
+- **Alternativa descartada:** usar `IllegalArgumentException` para tudo.
+- **Motivo:** exceções próprias deixam o adaptador da fase 3 mapear cada violação de regra para uma resposta HTTP com um `switch` exaustivo, sem depender de mensagens.
+
+### Situação do dia como tipo selado
+
+- **Decisão:** `CalendarioForense.situacao` devolve `SituacaoDoDia`, uma interface selada com `DiaUtil` e `DiaDesconsiderado`. O `Prazo` reaproveita `DiaDesconsiderado` na lista de dias sem contagem.
+- **Alternativa descartada:** um `boolean` para dia útil e um método separado para o motivo.
+- **Motivo:** o resultado é um conjunto fechado de casos, como pede o CLAUDE.md, e o motivo nunca fica separado da data.
+
+### Testes de invariantes
+
+- **Decisão:** um teste parametrizado por combinação de prazo, 1, 5 ou 15 dias, e calendário, com ou sem suspensões. Cada combinação percorre todas as 730 datas de 2026 e 2027 e reúne as falhas com `SoftAssertions`.
+- **Alternativa descartada:** um caso parametrizado por data, o que daria mais de 4 mil casos no relatório.
+- **Motivo:** o relatório fica legível e o `SoftAssertions` ainda mostra todas as datas que falharem, com a regra violada e o artigo de lei.
+
+### ArchUnit sem pacote vazio no domain
+
+- **Decisão:** as regras do prazos-service que se aplicam a `domain` deixam de usar `allowEmptyShould`. No notificacao-service elas continuam com a tolerância, porque o domain dele ainda está vazio.
+- **Alternativa descartada:** manter a tolerância até o fim do projeto.
+- **Motivo:** com a tolerância, um nome de pacote errado faria a regra passar sem verificar nada. Ao validar a mudança, apareceu um detalhe: o Maven gera `package-info.class` para cada `package-info.java`, e o ArchUnit conta essas classes. Por isso uma regra sobre um pacote que só tem `package-info` não é considerada vazia.
