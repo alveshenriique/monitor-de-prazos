@@ -34,7 +34,7 @@ services:
         condition: service_healthy
     environment:
       BOOTSTRAP_SERVERS: kafka:9092
-      TOPICOS: publicacoes.recebidas prazos.calculados prazos.calculados.dlt
+      TOPICOS: publicacoes.recebidas publicacoes.recebidas.dlt prazos.calculados prazos.calculados.dlt
       PARTICOES: 3
     volumes:
       - ./kafka/cria-topicos.sh:/scripts/cria-topicos.sh:ro
