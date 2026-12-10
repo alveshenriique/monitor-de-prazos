@@ -25,16 +25,31 @@ import java.util.Optional;
  */
 public final class CalendarioForense {
 
-    private static final Map<MonthDay, String> FERIADOS_NACIONAIS_FIXOS = Map.of(
-            MonthDay.of(Month.JANUARY, 1), "Confraternização Universal",
-            MonthDay.of(Month.APRIL, 21), "Tiradentes",
-            MonthDay.of(Month.MAY, 1), "Dia do Trabalho",
-            MonthDay.of(Month.SEPTEMBER, 7), "Independência do Brasil",
-            MonthDay.of(Month.OCTOBER, 12), "Nossa Senhora Aparecida",
-            MonthDay.of(Month.NOVEMBER, 2), "Finados",
-            MonthDay.of(Month.NOVEMBER, 15), "Proclamação da República",
-            MonthDay.of(Month.NOVEMBER, 20), "Dia Nacional de Zumbi e da Consciência Negra",
-            MonthDay.of(Month.DECEMBER, 25), "Natal");
+    /**
+     * Feriado nacional de data fixa. {@code vigenteDesde} é o primeiro ano em que o feriado vale;
+     * só o 20 de novembro, criado pela Lei 14.759/2023, tem vigência modelada.
+     */
+    private record FeriadoFixo(String nome, int vigenteDesde) {
+
+        FeriadoFixo(String nome) {
+            this(nome, Integer.MIN_VALUE);
+        }
+
+        boolean vigenteEm(int ano) {
+            return ano >= vigenteDesde;
+        }
+    }
+
+    private static final Map<MonthDay, FeriadoFixo> FERIADOS_NACIONAIS_FIXOS = Map.of(
+            MonthDay.of(Month.JANUARY, 1), new FeriadoFixo("Confraternização Universal"),
+            MonthDay.of(Month.APRIL, 21), new FeriadoFixo("Tiradentes"),
+            MonthDay.of(Month.MAY, 1), new FeriadoFixo("Dia do Trabalho"),
+            MonthDay.of(Month.SEPTEMBER, 7), new FeriadoFixo("Independência do Brasil"),
+            MonthDay.of(Month.OCTOBER, 12), new FeriadoFixo("Nossa Senhora Aparecida"),
+            MonthDay.of(Month.NOVEMBER, 2), new FeriadoFixo("Finados"),
+            MonthDay.of(Month.NOVEMBER, 15), new FeriadoFixo("Proclamação da República"),
+            MonthDay.of(Month.NOVEMBER, 20), new FeriadoFixo("Dia Nacional de Zumbi e da Consciência Negra", 2024),
+            MonthDay.of(Month.DECEMBER, 25), new FeriadoFixo("Natal"));
 
     private static final MonthDay INICIO_RECESSO = MonthDay.of(Month.DECEMBER, 20);
     private static final MonthDay FIM_RECESSO = MonthDay.of(Month.JANUARY, 20);
@@ -87,21 +102,18 @@ public final class CalendarioForense {
     }
 
     private static Optional<DiaDesconsiderado> feriadoNacional(LocalDate data) {
-        String fixo = FERIADOS_NACIONAIS_FIXOS.get(MonthDay.from(data));
-        if (fixo != null) {
-            return Optional.of(new DiaDesconsiderado(data, FERIADO_NACIONAL, fixo));
-        }
-        LocalDate pascoa = Pascoa.domingoDePascoa(data.getYear());
-        if (data.equals(pascoa.minusDays(2))) {
-            return Optional.of(new DiaDesconsiderado(data, FERIADO_NACIONAL, "Sexta-feira Santa"));
-        }
-        return Optional.empty();
+        return Optional.ofNullable(FERIADOS_NACIONAIS_FIXOS.get(MonthDay.from(data)))
+                .filter(feriado -> feriado.vigenteEm(data.getYear()))
+                .map(feriado -> new DiaDesconsiderado(data, FERIADO_NACIONAL, feriado.nome()));
     }
 
     private static Optional<DiaDesconsiderado> feriadoForense(LocalDate data) {
         LocalDate pascoa = Pascoa.domingoDePascoa(data.getYear());
         if (data.equals(pascoa.minusDays(48)) || data.equals(pascoa.minusDays(47))) {
             return Optional.of(new DiaDesconsiderado(data, FERIADO_FORENSE, "Carnaval"));
+        }
+        if (data.equals(pascoa.minusDays(2))) {
+            return Optional.of(new DiaDesconsiderado(data, FERIADO_FORENSE, "Sexta-feira Santa"));
         }
         if (data.equals(pascoa.plusDays(60))) {
             return Optional.of(new DiaDesconsiderado(data, FERIADO_FORENSE, "Corpus Christi"));

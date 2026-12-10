@@ -48,13 +48,15 @@ class CalendarioForenseTest {
                 Arguments.of("Lei 14.759/2023", LocalDate.of(2026, 11, 20), FERIADO_NACIONAL,
                         "Dia Nacional de Zumbi e da Consciência Negra"),
                 Arguments.of("Lei 662/1949", LocalDate.of(2026, 12, 25), FERIADO_NACIONAL, "Natal"),
-                Arguments.of("Feriado móvel, Páscoa menos 2 dias", LocalDate.of(2025, 4, 18), FERIADO_NACIONAL,
+                Arguments.of("Lei 14.759/2023, primeiro ano de vigência", LocalDate.of(2024, 11, 20), FERIADO_NACIONAL,
+                        "Dia Nacional de Zumbi e da Consciência Negra"),
+                Arguments.of("CPC, art. 216, e Lei 9.093/1995, art. 2º", LocalDate.of(2025, 4, 18), FERIADO_FORENSE,
                         "Sexta-feira Santa"),
-                Arguments.of("Feriado móvel, Páscoa menos 2 dias", LocalDate.of(2026, 4, 3), FERIADO_NACIONAL,
+                Arguments.of("CPC, art. 216, e Lei 9.093/1995, art. 2º", LocalDate.of(2026, 4, 3), FERIADO_FORENSE,
                         "Sexta-feira Santa"),
-                Arguments.of("Feriado móvel, Páscoa menos 2 dias", LocalDate.of(2027, 3, 26), FERIADO_NACIONAL,
+                Arguments.of("CPC, art. 216, e Lei 9.093/1995, art. 2º", LocalDate.of(2027, 3, 26), FERIADO_FORENSE,
                         "Sexta-feira Santa"),
-                Arguments.of("Feriado móvel, Páscoa menos 2 dias", LocalDate.of(2028, 4, 14), FERIADO_NACIONAL,
+                Arguments.of("CPC, art. 216, e Lei 9.093/1995, art. 2º", LocalDate.of(2028, 4, 14), FERIADO_FORENSE,
                         "Sexta-feira Santa"),
                 Arguments.of("CPC, art. 216, Carnaval", LocalDate.of(2025, 3, 3), FERIADO_FORENSE, "Carnaval"),
                 Arguments.of("CPC, art. 216, Carnaval", LocalDate.of(2025, 3, 4), FERIADO_FORENSE, "Carnaval"),
@@ -96,7 +98,8 @@ class CalendarioForenseTest {
             "2026-04-06, segunda-feira depois da Páscoa",
             "2026-12-18, sexta-feira antes do recesso",
             "2027-01-21, primeiro dia depois do recesso",
-            "2026-10-28, Dia do Servidor Público, sem previsão em lei federal"
+            "2026-10-28, Dia do Servidor Público, sem previsão em lei federal",
+            "2023-11-20, 20 de novembro antes da Lei 14.759/2023"
     })
     void reconheceDiasUteis(LocalDate data, String descricao) {
         assertThat(SEM_SUSPENSOES.situacao(data)).isEqualTo(new DiaUtil(data));
