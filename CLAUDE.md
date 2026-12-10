@@ -42,6 +42,7 @@ Hexagonal em cada serviço. Estrutura de pacotes e regras na seção 3 do planej
 
 - Regras de prazo: testes unitários parametrizados, cada caso citando o artigo de lei.
 - Integração: Testcontainers com Kafka e Postgres reais. Sem mocks de Kafka.
+- Portas de saída são testadas com implementações fake em memória, não com Mockito.
 - Assíncrono: Awaitility. Nunca `Thread.sleep`.
 - Uma fase só termina com `mvn verify` verde em todos os serviços.
 

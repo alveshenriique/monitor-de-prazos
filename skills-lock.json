@@ -13,13 +13,6 @@
       "skillPath": "skills/java-modern/SKILL.md",
       "source": "piomin/claude-ai-spring-boot",
       "sourceType": "github"
-    },
-    "testing-patterns": {
-      "commit": "7ffaab51ff52f90b36da8f7363ef771ce701d119",
-      "computedHash": "57d9ceb811c963171fdb1f435655305df385bca1cd449033e6d3533c3411e4c7",
-      "skillPath": "skills/testing-patterns/SKILL.md",
-      "source": "piomin/claude-ai-spring-boot",
-      "sourceType": "github"
     }
   },
   "version": 2

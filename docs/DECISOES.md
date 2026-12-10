@@ -107,8 +107,106 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Alternativa descartada:** um job único que compila os dois serviços em sequência.
 - **Motivo:** a matriz roda os serviços em paralelo, isola falhas e mantém um cache por serviço.
 
+### Cache da distribuição do Maven no CI
+
+- **Decisão:** um passo com `actions/cache` guarda o diretório `~/.m2/wrapper`, onde o Maven Wrapper salva a distribuição do Maven. A chave combina o sistema do runner com o hash do `.mvn/wrapper/maven-wrapper.properties` do serviço.
+- **Alternativa descartada:** depender só do cache do `actions/setup-java`.
+- **Motivo:** o cache do `setup-java` cobre apenas `~/.m2/repository`, então cada execução baixava o Maven de novo. Na Fase 1 o job do notificacao-service falhou nesse download por instabilidade de rede. Com a chave no hash do `maven-wrapper.properties`, o cache só é invalidado quando a versão do Maven ou do wrapper muda.
+
 ### Dependências de teste do start.spring.io
 
 - **Decisão:** os starters de teste gerados foram mantidos, inclusive o `spring-boot-starter-kafka-test`.
 - **Alternativa descartada:** remover o starter de teste do Kafka.
 - **Motivo:** ele traz utilitários como o `KafkaTestUtils`, úteis nos testes com o Kafka do Testcontainers. O `@EmbeddedKafka`, que vem no mesmo pacote, não será usado, porque o CLAUDE.md pede Kafka real nos testes de integração.
+
+## Fase 2: Núcleo de prazos
+
+### Portas de saída testadas com fakes em memória
+
+- **Decisão:** testes de casos de uso usam implementações fake em memória das portas de saída, escritas no próprio código de teste. A regra está na seção Testes do CLAUDE.md.
+- **Alternativa descartada:** mocks com Mockito, como sugeria a skill `testing-patterns`, removida do repositório nesta fase.
+- **Motivo:** um fake se comporta como a implementação real, guarda estado e deixa o teste verificar o resultado em vez da sequência de chamadas. Testes com mocks ficam presos aos detalhes de implementação e quebram em refatorações que não mudam o comportamento. O mesmo fake serve a vários testes e documenta o contrato da porta.
+
+### Resultado conservador
+
+- **Decisão:** quando uma regra admite mais de uma leitura, o cálculo escolhe a que produz o vencimento mais cedo.
+- **Alternativa descartada:** escolher caso a caso a leitura mais comum, sem um critério geral.
+- **Motivo:** um vencimento calculado antes do correto custa um dia de folga ao escritório; um vencimento calculado depois do correto pode custar a perda do prazo. O critério orienta as decisões sobre recesso e suspensões abaixo.
+
+### Precedência dos motivos de um dia desconsiderado
+
+- **Decisão:** quando um dia tem mais de um motivo, vale o primeiro desta ordem: fim de semana, feriado nacional, feriado forense, recesso, suspensão de prazo e expediente alterado. A ordem é a das constantes de `MotivoDesconsideracao`.
+- **Alternativa descartada:** devolver todos os motivos de cada dia, ou dar prioridade ao recesso para agrupar o período inteiro sob um só motivo.
+- **Motivo:** um único motivo por dia simplifica o painel e o evento. A ordem vai do motivo mais restritivo ao menos restritivo, então o efeito de um dia é sempre o do seu motivo mais forte: um domingo no recesso não permite publicação, e uma indisponibilidade cadastrada num feriado não muda nada.
+
+### Alcance da lista de dias desconsiderados
+
+- **Decisão:** a lista do `Prazo` traz, em ordem cronológica, os dias entre a disponibilização e o vencimento que não são a publicação nem um dia contado. Cada dia desse intervalo é exatamente uma destas três coisas.
+- **Alternativa descartada:** listar todos os dias sem contagem do intervalo, ou só os dias entre o início e o vencimento.
+- **Motivo:** o painel precisa explicar a data inteira, inclusive o que deslocou a publicação, como o Carnaval no caso C03. Com o recesso permitindo publicação, a publicação pode cair num dia de recesso, e listá-la como desconsiderada confundiria. A partição em três conjuntos vira um invariante testável.
+
+### Recesso suspende a contagem, não a publicação
+
+- **Decisão:** de 20 de dezembro a 20 de janeiro a disponibilização e a publicação seguem os dias com expediente normais. Se o início da contagem cair no recesso, ele passa para o primeiro dia útil depois do período.
+- **Alternativa descartada:** a primeira versão desta fase, que tratava o recesso como dia não útil também para a publicação. Uma intimação disponibilizada no recesso era considerada publicada em 21 de janeiro, e a contagem começava em 22 de janeiro.
+- **Motivo:** o art. 220 do CPC suspende o curso do prazo, não o expediente, e há tribunais que publicam normalmente no período. A primeira versão podia indicar vencimento um dia depois do correto, como em C13 e C14, que venciam em 28/01/2027 e passaram a vencer em 27/01/2027. A regra nova é conservadora.
+
+### Dois tipos de suspensão cadastrada
+
+- **Decisão:** `Suspensao` tem um `TipoSuspensao`. A suspensão de prazo, para feriado local ou portaria do tribunal, tira o dia da contagem. O expediente alterado, para indisponibilidade do sistema ou expediente reduzido, só tem efeito no dia do início ou do vencimento, que é prorrogado para o próximo dia útil; no meio da contagem o dia conta normalmente. Nenhum dos dois impede a publicação.
+- **Alternativa descartada:** um único tipo de suspensão que sempre tira o dia da contagem, como na primeira versão desta fase.
+- **Motivo:** o art. 224, § 1º, do CPC e a Resolução CNJ 185/2013 só prorrogam o começo e o vencimento do prazo quando há indisponibilidade ou expediente alterado nesses dias. Tirar da contagem uma indisponibilidade no meio do prazo empurraria o vencimento para depois do correto. Não impedir a publicação também segue o critério conservador.
+
+### Efeito de cada motivo no próprio enum
+
+- **Decisão:** cada constante de `MotivoDesconsideracao` carrega o seu efeito: sem expediente, suspende a contagem ou prorroga início e vencimento. O `CalendarioForense` responde a três perguntas separadas: `permitePublicacao`, `contaNoPrazo` e `isDiaUtil`, este para o dia útil pleno que pode ser início ou vencimento.
+- **Alternativa descartada:** testar motivos específicos dentro da calculadora, com uma lista de exceções para cada etapa.
+- **Motivo:** a calculadora fica igual para todos os motivos, e um motivo novo só precisa declarar o seu efeito. A tabela de tipos de dia em docs/REGRAS-DE-PRAZO.md espelha esses efeitos.
+
+### Calendário de feriados simplificado
+
+- **Decisão:** Carnaval, Sexta-feira Santa e Corpus Christi são feriados forenses padrão. A quarta-feira de Cinzas é expediente alterado padrão. Os demais dias da Semana Santa são dias úteis. Diferenças de cada tribunal entram como suspensões cadastradas.
+- **Alternativa descartada:** tratar a Sexta-feira Santa como feriado nacional, como na primeira versão desta fase, ou montar um calendário por tribunal, com os feriados da Lei 5.010/1966 para a Justiça Federal.
+- **Motivo:** nenhum desses dias é feriado nacional por lei federal: a Sexta-feira Santa e o Corpus Christi são feriados religiosos municipais pela Lei 9.093/1995, art. 2º. Calendários por tribunal ficam listados como evolução em docs/REGRAS-DE-PRAZO.md.
+
+### Vigência do 20 de novembro
+
+- **Decisão:** o 20 de novembro só é feriado nacional a partir de 2024. Os demais feriados nacionais fixos valem para qualquer ano.
+- **Alternativa descartada:** aplicar o 20 de novembro a todos os anos, como na primeira versão desta fase, ou modelar a vigência histórica de todos os feriados.
+- **Motivo:** a Lei 14.759 é de dezembro de 2023, e prazos de 2023 ainda aparecem em processos em curso. Os outros feriados fixos existem há décadas, então a vigência histórica deles fica como evolução.
+
+### Algoritmo da Páscoa
+
+- **Decisão:** implementação própria do algoritmo de Meeus, Jones e Butcher para o calendário gregoriano, válida a partir de 1583.
+- **Alternativa descartada:** uma tabela fixa de datas da Páscoa ou uma biblioteca externa.
+- **Motivo:** a tabela exigiria manutenção a cada ano, e o domínio só pode depender de `java.*`. O algoritmo é conferido contra oito datas conhecidas e contra a propriedade de que a Páscoa cai sempre num domingo entre 22 de março e 25 de abril, de 1900 a 2100.
+
+### Formato do número do processo
+
+- **Decisão:** `NumeroProcesso` aceita apenas o formato com máscara NNNNNNN-DD.AAAA.J.TR.OOOO e confere o dígito verificador pelo módulo 97, calculado dígito a dígito com `int`.
+- **Alternativa descartada:** aceitar também os 20 dígitos sem máscara, e calcular o resto com `BigInteger`.
+- **Motivo:** um único formato no domínio evita ambiguidade; se um adaptador receber o número sem máscara, ele formata antes de criar o objeto. O cálculo dígito a dígito dá o mesmo resultado sem alocar números grandes.
+
+### Exceções de domínio
+
+- **Decisão:** `DominioException` é uma classe abstrata selada que permite apenas `NumeroProcessoInvalidoException`, `PublicacaoInvalidaException` e `SuspensaoInvalidaException`. Dados de entrada ausentes ou inválidos geram essas exceções. Nulos em objetos montados pelo próprio domínio, como `Prazo`, geram `NullPointerException`, porque indicam erro de programação.
+- **Alternativa descartada:** usar `IllegalArgumentException` para tudo.
+- **Motivo:** exceções próprias deixam o adaptador da fase 3 mapear cada violação de regra para uma resposta HTTP com um `switch` exaustivo, sem depender de mensagens.
+
+### Situação do dia como tipo selado
+
+- **Decisão:** `CalendarioForense.situacao` devolve `SituacaoDoDia`, uma interface selada com `DiaUtil` e `DiaComRestricao`. O `Prazo` usa outro tipo, `DiaDesconsiderado`, na lista de dias sem contagem.
+- **Alternativa descartada:** reaproveitar o mesmo tipo no calendário e no prazo, como na primeira versão desta fase.
+- **Motivo:** com o expediente alterado, um dia com restrição pode ser contado no meio do prazo, então ele não é necessariamente desconsiderado. A restrição é um fato do calendário; o dia desconsiderado é um resultado do cálculo.
+
+### Testes de invariantes
+
+- **Decisão:** um teste parametrizado por combinação de prazo, 1, 5 ou 15 dias, e calendário, com ou sem suspensões dos dois tipos. Cada combinação percorre as 730 datas de 2026 e 2027 e confere: vencimento e início em dia útil pleno, início depois da publicação, publicação no primeiro dia com expediente, quantidade de dias contados igual ao prazo, partição do intervalo em publicação, dias contados e desconsiderados, expediente alterado desconsiderado só nas pontas do prazo e recesso que nunca desloca a publicação. As falhas são reunidas com `SoftAssertions`.
+- **Alternativa descartada:** um caso parametrizado por data, o que daria mais de 4 mil casos no relatório.
+- **Motivo:** o relatório fica legível e o `SoftAssertions` ainda mostra todas as datas que falharem, com a regra violada e o artigo de lei. As regras novas foram validadas também com mutações no código: cada mutação fez falhar exatamente os casos da tabela que exercitam a regra alterada.
+
+### ArchUnit sem pacote vazio no domain
+
+- **Decisão:** as regras do prazos-service que se aplicam a `domain` deixam de usar `allowEmptyShould`. No notificacao-service elas continuam com a tolerância, porque o domain dele ainda está vazio.
+- **Alternativa descartada:** manter a tolerância até o fim do projeto.
+- **Motivo:** com a tolerância, um nome de pacote errado faria a regra passar sem verificar nada. Ao validar a mudança, apareceu um detalhe: o Maven gera `package-info.class` para cada `package-info.java`, e o ArchUnit conta essas classes. Por isso uma regra sobre um pacote que só tem `package-info` não é considerada vazia.
