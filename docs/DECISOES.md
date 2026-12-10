@@ -107,6 +107,12 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Alternativa descartada:** um job único que compila os dois serviços em sequência.
 - **Motivo:** a matriz roda os serviços em paralelo, isola falhas e mantém um cache por serviço.
 
+### Cache da distribuição do Maven no CI
+
+- **Decisão:** um passo com `actions/cache` guarda o diretório `~/.m2/wrapper`, onde o Maven Wrapper salva a distribuição do Maven. A chave combina o sistema do runner com o hash do `.mvn/wrapper/maven-wrapper.properties` do serviço.
+- **Alternativa descartada:** depender só do cache do `actions/setup-java`.
+- **Motivo:** o cache do `setup-java` cobre apenas `~/.m2/repository`, então cada execução baixava o Maven de novo. Na Fase 1 o job do notificacao-service falhou nesse download por instabilidade de rede. Com a chave no hash do `maven-wrapper.properties`, o cache só é invalidado quando a versão do Maven ou do wrapper muda.
+
 ### Dependências de teste do start.spring.io
 
 - **Decisão:** os starters de teste gerados foram mantidos, inclusive o `spring-boot-starter-kafka-test`.
