@@ -38,4 +38,8 @@ public class RegistroDeChavesEmMemoria implements RegistroDeChaves {
     public Map<String, UUID> todas() {
         return Map.copyOf(chaves);
     }
+
+    public void limpar() {
+        chaves.clear();
+    }
 }

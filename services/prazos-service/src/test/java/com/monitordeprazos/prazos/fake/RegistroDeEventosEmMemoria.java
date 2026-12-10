@@ -17,4 +17,8 @@ public class RegistroDeEventosEmMemoria implements RegistroDeEventos {
     public List<EventoDeIntegracao> todos() {
         return List.copyOf(eventos);
     }
+
+    public void limpar() {
+        eventos.clear();
+    }
 }

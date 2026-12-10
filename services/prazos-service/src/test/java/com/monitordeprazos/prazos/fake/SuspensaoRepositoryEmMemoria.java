@@ -44,4 +44,9 @@ public class SuspensaoRepositoryEmMemoria implements SuspensaoRepository {
     public List<Busca> buscas() {
         return List.copyOf(buscas);
     }
+
+    public void limpar() {
+        suspensoes.clear();
+        buscas.clear();
+    }
 }

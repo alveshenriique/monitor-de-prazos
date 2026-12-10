@@ -43,4 +43,8 @@ public class PrazoRepositoryEmMemoria implements PrazoRepository {
     public List<PrazoRegistrado> todos() {
         return List.copyOf(prazos.values());
     }
+
+    public void limpar() {
+        prazos.clear();
+    }
 }
