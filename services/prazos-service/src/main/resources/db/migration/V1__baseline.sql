@@ -1,0 +1,3 @@
+-- Migração inicial do prazos-service.
+-- Marca o ponto de partida do versionamento do schema com Flyway.
+-- As tabelas de domínio e a outbox chegam nas fases 3 e 4.
