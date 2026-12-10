@@ -11,13 +11,16 @@ public enum MotivoDesconsideracao {
     FERIADO_NACIONAL(Efeito.SEM_EXPEDIENTE),
     FERIADO_FORENSE(Efeito.SEM_EXPEDIENTE),
     RECESSO(Efeito.SUSPENDE_CONTAGEM),
-    SUSPENSAO(Efeito.SEM_EXPEDIENTE);
+    SUSPENSAO_DE_PRAZO(Efeito.SUSPENDE_CONTAGEM),
+    EXPEDIENTE_ALTERADO(Efeito.PRORROGA_INICIO_E_VENCIMENTO);
 
     private enum Efeito {
         /** Não permite publicação nem conta no prazo. */
         SEM_EXPEDIENTE,
         /** Permite publicação, mas não conta no prazo. CPC, art. 220. */
-        SUSPENDE_CONTAGEM
+        SUSPENDE_CONTAGEM,
+        /** Permite publicação e conta no meio do prazo, mas não pode ser início nem vencimento. CPC, art. 224, § 1º. */
+        PRORROGA_INICIO_E_VENCIMENTO
     }
 
     private final Efeito efeito;
@@ -37,6 +40,6 @@ public enum MotivoDesconsideracao {
      * Se um dia com este motivo entra na contagem quando cai entre o início e o vencimento. CPC, art. 219.
      */
     public boolean contaNoMeioDoPrazo() {
-        return false;
+        return efeito == Efeito.PRORROGA_INICIO_E_VENCIMENTO;
     }
 }

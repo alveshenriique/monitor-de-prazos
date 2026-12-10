@@ -19,8 +19,12 @@ import java.util.function.Predicate;
  * <ol>
  *   <li>Publicação: primeiro dia com expediente seguinte à disponibilização. O recesso não impede a publicação.
  *       Lei 11.419/2006, art. 4º, § 3º.</li>
- *   <li>Início: primeiro dia útil pleno seguinte à publicação, que é o dia 1. CPC, art. 224, § 3º, e art. 220.</li>
- *   <li>Contagem: dias que contam no prazo, até o N-ésimo. CPC, art. 219.</li>
+ *   <li>Início: primeiro dia útil pleno seguinte à publicação, que é o dia 1. Um dia de expediente alterado
+ *       prorroga o início. CPC, art. 224, § 1º e § 3º, e art. 220.</li>
+ *   <li>Contagem: dias que contam no prazo, até o N-ésimo. Expediente alterado no meio conta normalmente.
+ *       CPC, art. 219.</li>
+ *   <li>Vencimento: se o N-ésimo dia for de expediente alterado, prorroga para o próximo dia útil pleno.
+ *       CPC, art. 224, § 1º, e Resolução CNJ 185/2013.</li>
  * </ol>
  *
  * As regras completas e os casos de referência estão em docs/REGRAS-DE-PRAZO.md.
@@ -40,6 +44,11 @@ public final class CalculadoraDePrazo {
         diasContados.add(vencimento);
         while (diasContados.size() < publicacao.prazoEmDias()) {
             vencimento = proximoApos(vencimento, calendario::contaNoPrazo);
+            diasContados.add(vencimento);
+        }
+        if (!calendario.isDiaUtil(vencimento)) {
+            diasContados.remove(vencimento);
+            vencimento = calendario.proximoDiaUtilApos(vencimento);
             diasContados.add(vencimento);
         }
 

@@ -4,7 +4,7 @@ import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.FERI
 import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.FERIADO_NACIONAL;
 import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.FIM_DE_SEMANA;
 import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.RECESSO;
-import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.SUSPENSAO;
+import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.EXPEDIENTE_ALTERADO;
 
 import java.time.LocalDate;
 import java.time.Month;
@@ -19,7 +19,8 @@ import java.util.Optional;
  * Diz se uma data é dia útil pleno e, se não for, qual a restrição e o seu motivo.
  *
  * <p>Considera fins de semana, feriados nacionais fixos, feriados forenses calculados a partir da Páscoa,
- * o recesso de 20 de dezembro a 20 de janeiro e as suspensões cadastradas recebidas no construtor.
+ * o recesso de 20 de dezembro a 20 de janeiro, a quarta-feira de Cinzas como expediente alterado
+ * e as suspensões cadastradas recebidas no construtor.
  * Quando um dia tem mais de um motivo, vale a ordem de {@link MotivoDesconsideracao}.
  * As regras e a base legal estão em docs/REGRAS-DE-PRAZO.md.
  */
@@ -74,7 +75,9 @@ public final class CalendarioForense {
                 .or(() -> feriadoNacional(data))
                 .or(() -> feriadoForense(data))
                 .or(() -> recesso(data))
-                .or(() -> suspensao(data));
+                .or(() -> suspensao(data, TipoSuspensao.SUSPENSAO_DE_PRAZO))
+                .or(() -> quartaFeiraDeCinzas(data))
+                .or(() -> suspensao(data, TipoSuspensao.EXPEDIENTE_ALTERADO));
         return restricao.isPresent() ? restricao.get() : new DiaUtil(data);
     }
 
@@ -152,10 +155,16 @@ public final class CalendarioForense {
                 : Optional.empty();
     }
 
-    private Optional<DiaComRestricao> suspensao(LocalDate data) {
+    private static Optional<DiaComRestricao> quartaFeiraDeCinzas(LocalDate data) {
+        return data.equals(Pascoa.domingoDePascoa(data.getYear()).minusDays(46))
+                ? Optional.of(new DiaComRestricao(data, EXPEDIENTE_ALTERADO, "Quarta-feira de Cinzas"))
+                : Optional.empty();
+    }
+
+    private Optional<DiaComRestricao> suspensao(LocalDate data, TipoSuspensao tipo) {
         return suspensoes.stream()
-                .filter(suspensao -> suspensao.contem(data))
+                .filter(suspensao -> suspensao.tipo() == tipo && suspensao.contem(data))
                 .findFirst()
-                .map(suspensao -> new DiaComRestricao(data, SUSPENSAO, suspensao.motivo()));
+                .map(suspensao -> new DiaComRestricao(data, tipo.motivo(), suspensao.motivo()));
     }
 }

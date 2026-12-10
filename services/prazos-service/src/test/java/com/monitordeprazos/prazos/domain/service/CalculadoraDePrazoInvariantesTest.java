@@ -1,6 +1,8 @@
 package com.monitordeprazos.prazos.domain.service;
 
+import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.EXPEDIENTE_ALTERADO;
 import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.RECESSO;
+import static com.monitordeprazos.prazos.domain.model.TipoSuspensao.SUSPENSAO_DE_PRAZO;
 
 import com.monitordeprazos.prazos.domain.model.CalendarioForense;
 import com.monitordeprazos.prazos.domain.model.DiaDesconsiderado;
@@ -8,6 +10,7 @@ import com.monitordeprazos.prazos.domain.model.NumeroProcesso;
 import com.monitordeprazos.prazos.domain.model.Prazo;
 import com.monitordeprazos.prazos.domain.model.Publicacao;
 import com.monitordeprazos.prazos.domain.model.Suspensao;
+import com.monitordeprazos.prazos.domain.model.TipoSuspensao;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -30,10 +33,16 @@ class CalculadoraDePrazoInvariantesTest {
     private static final LocalDate DIA_SEGUINTE_A_ULTIMA_DATA = LocalDate.of(2028, 1, 1);
 
     private static final CalendarioForense COM_SUSPENSOES = new CalendarioForense(List.of(
-            new Suspensao(LocalDate.of(2026, 3, 9), LocalDate.of(2026, 3, 13), "Indisponibilidade prolongada"),
-            Suspensao.doDia(LocalDate.of(2026, 7, 9), "Feriado estadual"),
-            new Suspensao(LocalDate.of(2026, 12, 18), LocalDate.of(2027, 1, 22), "Suspensão que cobre o recesso"),
-            new Suspensao(LocalDate.of(2027, 10, 25), LocalDate.of(2027, 10, 29), "Correição")));
+            new Suspensao(LocalDate.of(2026, 3, 9), LocalDate.of(2026, 3, 13), SUSPENSAO_DE_PRAZO, "Portaria"),
+            Suspensao.doDia(LocalDate.of(2026, 7, 9), SUSPENSAO_DE_PRAZO, "Feriado estadual"),
+            new Suspensao(LocalDate.of(2026, 12, 18), LocalDate.of(2027, 1, 22), SUSPENSAO_DE_PRAZO,
+                    "Suspensão que cobre o recesso"),
+            new Suspensao(LocalDate.of(2027, 10, 25), LocalDate.of(2027, 10, 29), SUSPENSAO_DE_PRAZO, "Correição"),
+            Suspensao.doDia(LocalDate.of(2026, 6, 10), TipoSuspensao.EXPEDIENTE_ALTERADO, "Indisponibilidade"),
+            new Suspensao(LocalDate.of(2026, 9, 14), LocalDate.of(2026, 9, 16), TipoSuspensao.EXPEDIENTE_ALTERADO,
+                    "Indisponibilidade prolongada"),
+            new Suspensao(LocalDate.of(2027, 4, 5), LocalDate.of(2027, 4, 6), TipoSuspensao.EXPEDIENTE_ALTERADO,
+                    "Expediente reduzido")));
 
     private final CalculadoraDePrazo calculadora = new CalculadoraDePrazo();
 
@@ -89,12 +98,27 @@ class CalculadoraDePrazoInvariantesTest {
                         softly.assertThat(calendario.isDiaUtil(dia.data())).isFalse();
                     });
             softly.assertThat(prazo.diasDesconsiderados())
+                    .as("CPC, art. 224, § 1º: expediente alterado só é desconsiderado no início ou no vencimento, %s",
+                            contexto)
+                    .filteredOn(dia -> dia.motivo() == EXPEDIENTE_ALTERADO)
+                    .allSatisfy(dia -> softly.assertThat(
+                                    dia.data().isBefore(prazo.inicioContagem())
+                                            || nenhumDiaContadoEntre(dia.data(), prazo.vencimento(), desconsiderados,
+                                                    calendario))
+                            .as("expediente alterado em %s fora das pontas do prazo", dia.data()).isTrue());
+            softly.assertThat(prazo.diasDesconsiderados())
                     .as("CPC, art. 220: o recesso nunca desloca a publicação, %s", contexto)
                     .filteredOn(dia -> dia.motivo() == RECESSO)
                     .allSatisfy(dia -> softly.assertThat(dia.data()).isAfter(prazo.dataPublicacao()));
         });
 
         softly.assertAll();
+    }
+
+    private static boolean nenhumDiaContadoEntre(LocalDate depoisDe, LocalDate antesDe, Set<LocalDate> desconsiderados,
+            CalendarioForense calendario) {
+        return depoisDe.plusDays(1).datesUntil(antesDe)
+                .noneMatch(data -> calendario.contaNoPrazo(data) && !desconsiderados.contains(data));
     }
 
     /**

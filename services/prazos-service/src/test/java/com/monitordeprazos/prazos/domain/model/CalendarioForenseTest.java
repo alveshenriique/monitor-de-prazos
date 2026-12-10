@@ -4,7 +4,8 @@ import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.FERI
 import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.FERIADO_NACIONAL;
 import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.FIM_DE_SEMANA;
 import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.RECESSO;
-import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.SUSPENSAO;
+import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.SUSPENSAO_DE_PRAZO;
+import static com.monitordeprazos.prazos.domain.model.TipoSuspensao.EXPEDIENTE_ALTERADO;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
@@ -22,10 +23,16 @@ class CalendarioForenseTest {
     private static final CalendarioForense SEM_SUSPENSOES = CalendarioForense.semSuspensoes();
 
     private static final CalendarioForense COM_SUSPENSOES = new CalendarioForense(List.of(
-            new Suspensao(LocalDate.of(2026, 10, 23), LocalDate.of(2026, 10, 27), "Indisponibilidade do sistema"),
-            Suspensao.doDia(LocalDate.of(2026, 11, 2), "Feriado municipal sobreposto a Finados"),
-            Suspensao.doDia(LocalDate.of(2026, 12, 22), "Suspensão dentro do recesso"),
-            Suspensao.doDia(LocalDate.of(2026, 8, 11), "Dia do Advogado no tribunal")));
+            new Suspensao(LocalDate.of(2026, 10, 23), LocalDate.of(2026, 10, 27), TipoSuspensao.SUSPENSAO_DE_PRAZO,
+                    "Portaria do tribunal"),
+            Suspensao.doDia(LocalDate.of(2026, 11, 2), TipoSuspensao.SUSPENSAO_DE_PRAZO,
+                    "Feriado municipal sobreposto a Finados"),
+            Suspensao.doDia(LocalDate.of(2026, 12, 22), TipoSuspensao.SUSPENSAO_DE_PRAZO, "Suspensão dentro do recesso"),
+            Suspensao.doDia(LocalDate.of(2026, 8, 11), TipoSuspensao.SUSPENSAO_DE_PRAZO, "Feriado local"),
+            Suspensao.doDia(LocalDate.of(2026, 8, 20), EXPEDIENTE_ALTERADO, "Indisponibilidade do sistema"),
+            Suspensao.doDia(LocalDate.of(2026, 10, 26), EXPEDIENTE_ALTERADO, "Indisponibilidade durante a portaria"),
+            Suspensao.doDia(LocalDate.of(2026, 2, 18), EXPEDIENTE_ALTERADO, "Indisponibilidade na quarta de Cinzas"),
+            Suspensao.doDia(LocalDate.of(2026, 3, 14), EXPEDIENTE_ALTERADO, "Indisponibilidade num sábado")));
 
     @ParameterizedTest(name = "{0}: {1} é {2}, {3}")
     @MethodSource("diasDesconsiderados")
@@ -83,6 +90,12 @@ class CalendarioForenseTest {
                 Arguments.of("CPC, art. 220, 31 de dezembro", LocalDate.of(2026, 12, 31), RECESSO, "Recesso forense"),
                 Arguments.of("CPC, art. 220, 20 de janeiro inclusive", LocalDate.of(2027, 1, 20), RECESSO,
                         "Recesso forense"),
+                Arguments.of("CPC, art. 224, § 1º, quarta-feira de Cinzas", LocalDate.of(2026, 2, 18),
+                        MotivoDesconsideracao.EXPEDIENTE_ALTERADO, "Quarta-feira de Cinzas"),
+                Arguments.of("CPC, art. 224, § 1º, quarta-feira de Cinzas", LocalDate.of(2027, 2, 10),
+                        MotivoDesconsideracao.EXPEDIENTE_ALTERADO, "Quarta-feira de Cinzas"),
+                Arguments.of("CPC, art. 224, § 1º, quarta-feira de Cinzas em ano bissexto", LocalDate.of(2028, 3, 1),
+                        MotivoDesconsideracao.EXPEDIENTE_ALTERADO, "Quarta-feira de Cinzas"),
                 Arguments.of("Precedência: domingo de 20 de dezembro", LocalDate.of(2026, 12, 20), FIM_DE_SEMANA,
                         "Domingo"),
                 Arguments.of("Precedência: 15 de novembro num domingo", LocalDate.of(2026, 11, 15), FIM_DE_SEMANA,
@@ -93,7 +106,6 @@ class CalendarioForenseTest {
     @ParameterizedTest(name = "CPC, art. 219: {0} é dia útil, {1}")
     @CsvSource({
             "2026-03-09, segunda-feira comum",
-            "2026-02-18, quarta-feira de Cinzas",
             "2026-04-02, quinta-feira Santa",
             "2026-04-06, segunda-feira depois da Páscoa",
             "2026-12-18, sexta-feira antes do recesso",
@@ -114,18 +126,26 @@ class CalendarioForenseTest {
 
     static Stream<Arguments> diasComSuspensaoCadastrada() {
         return Stream.of(
-                Arguments.of("CPC, art. 224, § 1º: primeiro dia da suspensão", LocalDate.of(2026, 10, 23), SUSPENSAO,
-                        "Indisponibilidade do sistema"),
-                Arguments.of("CPC, art. 224, § 1º: último dia da suspensão", LocalDate.of(2026, 10, 27), SUSPENSAO,
-                        "Indisponibilidade do sistema"),
+                Arguments.of("Portaria do tribunal: primeiro dia da suspensão", LocalDate.of(2026, 10, 23),
+                        SUSPENSAO_DE_PRAZO, "Portaria do tribunal"),
+                Arguments.of("Portaria do tribunal: último dia da suspensão", LocalDate.of(2026, 10, 27),
+                        SUSPENSAO_DE_PRAZO, "Portaria do tribunal"),
+                Arguments.of("CPC, art. 224, § 1º: indisponibilidade cadastrada", LocalDate.of(2026, 8, 20),
+                        MotivoDesconsideracao.EXPEDIENTE_ALTERADO, "Indisponibilidade do sistema"),
+                Arguments.of("Precedência: suspensão de prazo sobre expediente alterado", LocalDate.of(2026, 10, 26),
+                        SUSPENSAO_DE_PRAZO, "Portaria do tribunal"),
+                Arguments.of("Precedência: indisponibilidade na quarta de Cinzas", LocalDate.of(2026, 2, 18),
+                        MotivoDesconsideracao.EXPEDIENTE_ALTERADO, "Quarta-feira de Cinzas"),
+                Arguments.of("Precedência: indisponibilidade num sábado", LocalDate.of(2026, 3, 14), FIM_DE_SEMANA,
+                        "Sábado"),
                 Arguments.of("Precedência: sábado dentro da suspensão", LocalDate.of(2026, 10, 24), FIM_DE_SEMANA,
                         "Sábado"),
                 Arguments.of("Precedência: feriado nacional com suspensão", LocalDate.of(2026, 11, 2),
                         FERIADO_NACIONAL, "Finados"),
                 Arguments.of("Precedência: recesso com suspensão", LocalDate.of(2026, 12, 22), RECESSO,
                         "Recesso forense"),
-                Arguments.of("CPC, art. 216: feriado local cadastrado", LocalDate.of(2026, 8, 11), SUSPENSAO,
-                        "Dia do Advogado no tribunal"));
+                Arguments.of("CPC, art. 216: feriado local cadastrado", LocalDate.of(2026, 8, 11),
+                        SUSPENSAO_DE_PRAZO, "Feriado local"));
     }
 
     @ParameterizedTest(name = "{0}: {1} permite publicação = {2}, conta no prazo = {3}")
@@ -137,11 +157,25 @@ class CalendarioForenseTest {
             "'CPC, art. 220, recesso suspende a contagem e não a publicação', 2026-12-21, true, false",
             "'CPC, art. 220, último dia do recesso', 2027-01-20, true, false",
             "'Precedência: domingo no recesso não permite publicação', 2026-12-20, false, false",
-            "'Precedência: Natal no recesso não permite publicação', 2026-12-25, false, false"
+            "'Precedência: Natal no recesso não permite publicação', 2026-12-25, false, false",
+            "'CPC, art. 224, § 1º, quarta-feira de Cinzas conta no meio do prazo', 2026-02-18, true, true"
     })
     void defineEfeitoNaPublicacaoENaContagem(String regra, LocalDate data, boolean publicacao, boolean contagem) {
         assertThat(SEM_SUSPENSOES.permitePublicacao(data)).as("permite publicação").isEqualTo(publicacao);
         assertThat(SEM_SUSPENSOES.contaNoPrazo(data)).as("conta no prazo").isEqualTo(contagem);
+    }
+
+    @ParameterizedTest(name = "{0}: {1} permite publicação = {2}, conta no prazo = {3}, é dia útil = {4}")
+    @CsvSource({
+            "'Portaria do tribunal: suspensão de prazo não impede publicação', 2026-10-23, true, false, false",
+            "'CPC, art. 216: feriado local cadastrado', 2026-08-11, true, false, false",
+            "'CPC, art. 224, § 1º: indisponibilidade conta no meio do prazo', 2026-08-20, true, true, false"
+    })
+    void defineEfeitoDasSuspensoesCadastradas(String regra, LocalDate data, boolean publicacao, boolean contagem,
+            boolean diaUtil) {
+        assertThat(COM_SUSPENSOES.permitePublicacao(data)).as("permite publicação").isEqualTo(publicacao);
+        assertThat(COM_SUSPENSOES.contaNoPrazo(data)).as("conta no prazo").isEqualTo(contagem);
+        assertThat(COM_SUSPENSOES.isDiaUtil(data)).as("dia útil pleno").isEqualTo(diaUtil);
     }
 
     @Test
@@ -150,21 +184,21 @@ class CalendarioForenseTest {
         assertThat(COM_SUSPENSOES.isDiaUtil(LocalDate.of(2026, 10, 28))).isTrue();
     }
 
-    @ParameterizedTest(name = "Lei 11.419/2006, art. 4º, § 3º: depois de {0} o próximo dia útil é {1}")
+    @ParameterizedTest(name = "CPC, art. 224, § 3º: depois de {0} o próximo dia útil pleno é {1}")
     @CsvSource({
             "2026-03-09, 2026-03-10",
             "2026-03-06, 2026-03-09",
-            "2026-02-13, 2026-02-18",
+            "2026-02-13, 2026-02-19",
             "2026-12-18, 2027-01-21",
             "2027-01-20, 2027-01-21"
     })
-    void encontraProximoDiaUtil(LocalDate data, LocalDate esperado) {
+    void encontraProximoDiaUtilPleno(LocalDate data, LocalDate esperado) {
         assertThat(SEM_SUSPENSOES.proximoDiaUtilApos(data)).isEqualTo(esperado);
     }
 
     @Test
     void copiaAsSuspensoesRecebidas() {
-        var suspensoes = new ArrayList<>(List.of(Suspensao.doDia(LocalDate.of(2026, 3, 9), "Teste")));
+        var suspensoes = new ArrayList<>(List.of(Suspensao.doDia(LocalDate.of(2026, 3, 9), TipoSuspensao.SUSPENSAO_DE_PRAZO, "Teste")));
         var calendario = new CalendarioForense(suspensoes);
 
         suspensoes.clear();

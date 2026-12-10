@@ -24,12 +24,12 @@ class SuspensaoTest {
             "2026-10-28, false"
     })
     void contemAsDatasInicialEFinal(LocalDate data, boolean esperado) {
-        assertThat(new Suspensao(INICIO, FIM, "Indisponibilidade do sistema").contem(data)).isEqualTo(esperado);
+        assertThat(new Suspensao(INICIO, FIM, TipoSuspensao.SUSPENSAO_DE_PRAZO, "Portaria do tribunal").contem(data)).isEqualTo(esperado);
     }
 
     @Test
     void suspensaoDeUmDia() {
-        var suspensao = Suspensao.doDia(INICIO, "Feriado municipal");
+        var suspensao = Suspensao.doDia(INICIO, TipoSuspensao.SUSPENSAO_DE_PRAZO, "Feriado municipal");
 
         assertThat(suspensao.inicio()).isEqualTo(suspensao.fim());
         assertThat(suspensao.contem(INICIO)).isTrue();
@@ -37,23 +37,39 @@ class SuspensaoTest {
 
     @Test
     void rejeitaFimAntesDoInicio() {
-        assertThatThrownBy(() -> new Suspensao(FIM, INICIO, "Indisponibilidade"))
+        assertThatThrownBy(() -> new Suspensao(FIM, INICIO, TipoSuspensao.EXPEDIENTE_ALTERADO, "Indisponibilidade"))
                 .isInstanceOf(SuspensaoInvalidaException.class);
     }
 
     @Test
     void exigeDatas() {
-        assertThatThrownBy(() -> new Suspensao(null, FIM, "Indisponibilidade"))
+        assertThatThrownBy(() -> new Suspensao(null, FIM, TipoSuspensao.EXPEDIENTE_ALTERADO, "Indisponibilidade"))
                 .isInstanceOf(SuspensaoInvalidaException.class);
-        assertThatThrownBy(() -> new Suspensao(INICIO, null, "Indisponibilidade"))
+        assertThatThrownBy(() -> new Suspensao(INICIO, null, TipoSuspensao.EXPEDIENTE_ALTERADO, "Indisponibilidade"))
                 .isInstanceOf(SuspensaoInvalidaException.class);
+    }
+
+    @Test
+    void exigeTipo() {
+        assertThatThrownBy(() -> new Suspensao(INICIO, FIM, null, "Portaria do tribunal"))
+                .isInstanceOf(SuspensaoInvalidaException.class)
+                .hasMessageContaining("tipo");
+    }
+
+    @ParameterizedTest(name = "CPC, art. 224, § 1º: tipo {0} gera o motivo {1}")
+    @CsvSource({
+            "SUSPENSAO_DE_PRAZO, SUSPENSAO_DE_PRAZO",
+            "EXPEDIENTE_ALTERADO, EXPEDIENTE_ALTERADO"
+    })
+    void cadaTipoTemSeuMotivo(TipoSuspensao tipo, MotivoDesconsideracao motivo) {
+        assertThat(tipo.motivo()).isEqualTo(motivo);
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {" ", "\t"})
     void exigeMotivo(String motivo) {
-        assertThatThrownBy(() -> new Suspensao(INICIO, FIM, motivo))
+        assertThatThrownBy(() -> new Suspensao(INICIO, FIM, TipoSuspensao.SUSPENSAO_DE_PRAZO, motivo))
                 .isInstanceOf(SuspensaoInvalidaException.class);
     }
 }

@@ -4,7 +4,8 @@ import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.FERI
 import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.FERIADO_NACIONAL;
 import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.FIM_DE_SEMANA;
 import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.RECESSO;
-import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.SUSPENSAO;
+import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.EXPEDIENTE_ALTERADO;
+import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.SUSPENSAO_DE_PRAZO;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
@@ -14,6 +15,7 @@ import com.monitordeprazos.prazos.domain.model.NumeroProcesso;
 import com.monitordeprazos.prazos.domain.model.Prazo;
 import com.monitordeprazos.prazos.domain.model.Publicacao;
 import com.monitordeprazos.prazos.domain.model.Suspensao;
+import com.monitordeprazos.prazos.domain.model.TipoSuspensao;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -89,12 +91,12 @@ class CalculadoraDePrazoTest {
                         "2026-05-13", 15, List.of(), "2026-05-14", "2026-05-15", "2026-06-05",
                         new Dias().fds("2026-05-16", "2026-05-17", "2026-05-23", "2026-05-24", "2026-05-30",
                                 "2026-05-31").ff("2026-06-04"), 7),
-                caso("C11 Suspensão cadastrada no meio do prazo, CPC, art. 224, § 1º",
+                caso("C11 Suspensão de prazo no meio da contagem, portaria do tribunal e CPC, art. 216",
                         "2026-10-19", 10,
                         List.of(new Suspensao(LocalDate.parse("2026-10-23"), LocalDate.parse("2026-10-27"),
-                                "Indisponibilidade do sistema")),
+                                TipoSuspensao.SUSPENSAO_DE_PRAZO, "Portaria do tribunal")),
                         "2026-10-20", "2026-10-21", "2026-11-09",
-                        new Dias().s("2026-10-23").fds("2026-10-24", "2026-10-25").s("2026-10-26", "2026-10-27")
+                        new Dias().sp("2026-10-23").fds("2026-10-24", "2026-10-25").sp("2026-10-26", "2026-10-27")
                                 .fds("2026-10-31", "2026-11-01").fn("2026-11-02").fds("2026-11-07", "2026-11-08"), 10),
                 caso("C12 Prazo de 15 dias que atravessa o recesso, CPC, art. 220",
                         "2026-12-14", 15, List.of(), "2026-12-15", "2026-12-16", "2027-02-05",
@@ -110,11 +112,30 @@ class CalculadoraDePrazoTest {
                 caso("C15 Disponibilização na véspera do último dia do recesso, CPC, art. 220",
                         "2027-01-19", 1, List.of(), "2027-01-20", "2027-01-21", "2027-01-21",
                         new Dias(), 0),
+                caso("C16 Vencimento na quarta-feira de Cinzas, CPC, art. 224, § 1º",
+                        "2026-02-10", 3, List.of(), "2026-02-11", "2026-02-12", "2026-02-19",
+                        new Dias().fds("2026-02-14", "2026-02-15").ff("2026-02-16", "2026-02-17").ea("2026-02-18"), 5),
+                caso("C17 Indisponibilidade no meio do prazo sem efeito, CPC, art. 224, § 1º",
+                        "2026-08-17", 5, List.of(indisponibilidade("2026-08-20")),
+                        "2026-08-18", "2026-08-19", "2026-08-25",
+                        new Dias().fds("2026-08-22", "2026-08-23"), 2),
+                caso("C18 Indisponibilidade no dia do vencimento, CPC, art. 224, § 1º, e Resolução CNJ 185/2013",
+                        "2026-08-17", 5, List.of(indisponibilidade("2026-08-25")),
+                        "2026-08-18", "2026-08-19", "2026-08-26",
+                        new Dias().fds("2026-08-22", "2026-08-23").ea("2026-08-25"), 3),
+                caso("C19 Indisponibilidade no dia do início, CPC, art. 224, § 1º",
+                        "2026-08-17", 5, List.of(indisponibilidade("2026-08-19")),
+                        "2026-08-18", "2026-08-20", "2026-08-26",
+                        new Dias().ea("2026-08-19").fds("2026-08-22", "2026-08-23"), 3),
                 caso("C20 20 de novembro antes da Lei 14.759/2023",
                         "2023-11-17", 5, List.of(), "2023-11-20", "2023-11-21", "2023-11-27",
                         new Dias().fds("2023-11-18", "2023-11-19", "2023-11-25", "2023-11-26"), 4));
     }
 
+
+    private static Suspensao indisponibilidade(String data) {
+        return Suspensao.doDia(LocalDate.parse(data), TipoSuspensao.EXPEDIENTE_ALTERADO, "Indisponibilidade do sistema");
+    }
 
     @Test
     void exigePublicacaoECalendario() {
@@ -152,8 +173,12 @@ class CalculadoraDePrazoTest {
             return adiciona(FERIADO_FORENSE, datas);
         }
 
-        Dias s(String... datas) {
-            return adiciona(SUSPENSAO, datas);
+        Dias sp(String... datas) {
+            return adiciona(SUSPENSAO_DE_PRAZO, datas);
+        }
+
+        Dias ea(String... datas) {
+            return adiciona(EXPEDIENTE_ALTERADO, datas);
         }
 
         /**
