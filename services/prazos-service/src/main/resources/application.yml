@@ -13,6 +13,27 @@ spring:
     locations: classpath:db/migration
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+    consumer:
+      group-id: prazos-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      ack-mode: record
+
+prazos:
+  kafka:
+    topico-publicacoes: publicacoes.recebidas
+    consumidor:
+      retry:
+        tentativas: ${KAFKA_RETRY_TENTATIVAS:4}
+        intervalo-inicial: ${KAFKA_RETRY_INTERVALO_INICIAL:1s}
+        multiplicador: 2.0
+        intervalo-maximo: ${KAFKA_RETRY_INTERVALO_MAXIMO:10s}
 
 server:
   port: ${SERVER_PORT:8080}
