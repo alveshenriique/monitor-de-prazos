@@ -1,6 +1,6 @@
 package com.monitordeprazos.prazos.domain.service;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static com.monitordeprazos.prazos.domain.model.MotivoDesconsideracao.RECESSO;
 
 import com.monitordeprazos.prazos.domain.model.CalendarioForense;
 import com.monitordeprazos.prazos.domain.model.DiaDesconsiderado;
@@ -9,7 +9,10 @@ import com.monitordeprazos.prazos.domain.model.Prazo;
 import com.monitordeprazos.prazos.domain.model.Publicacao;
 import com.monitordeprazos.prazos.domain.model.Suspensao;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,7 +43,7 @@ class CalculadoraDePrazoInvariantesTest {
                 Arguments.of(prazo, "com suspensões", COM_SUSPENSOES)));
     }
 
-    @ParameterizedTest(name = "CPC, arts. 219 e 224, e Lei 11.419/2006, art. 4º: prazo de {0} dias, {1}")
+    @ParameterizedTest(name = "CPC, arts. 219, 220 e 224, e Lei 11.419/2006, art. 4º: prazo de {0} dias, {1}")
     @MethodSource("combinacoes")
     void todoPrazoRespeitaAsRegrasDeContagem(int prazoEmDias, String descricao, CalendarioForense calendario) {
         var softly = new SoftAssertions();
@@ -48,39 +51,60 @@ class CalculadoraDePrazoInvariantesTest {
         PRIMEIRA_DATA.datesUntil(DIA_SEGUINTE_A_ULTIMA_DATA).forEach(disponibilizacao -> {
             Prazo prazo = calculadora.calcular(new Publicacao(PROCESSO, disponibilizacao, prazoEmDias), calendario);
             String contexto = "disponibilização em " + disponibilizacao;
+            Set<LocalDate> desconsiderados = prazo.diasDesconsiderados().stream()
+                    .map(DiaDesconsiderado::data)
+                    .collect(Collectors.toSet());
 
             softly.assertThat(calendario.isDiaUtil(prazo.vencimento()))
-                    .as("CPC, art. 224, § 1º: vencimento em dia útil, %s", contexto).isTrue();
+                    .as("CPC, art. 224, § 1º: vencimento em dia útil pleno, %s", contexto).isTrue();
             softly.assertThat(prazo.inicioContagem())
                     .as("CPC, art. 224, § 3º: início depois da publicação, %s", contexto)
                     .isAfter(prazo.dataPublicacao());
-            softly.assertThat(diasUteisEntre(prazo.inicioContagem(), prazo.vencimento(), calendario))
-                    .as("CPC, art. 219: dias úteis do início ao vencimento, %s", contexto).isEqualTo(prazoEmDias);
+            softly.assertThat(calendario.isDiaUtil(prazo.inicioContagem()))
+                    .as("CPC, arts. 220 e 224, § 3º: início em dia útil pleno, fora do recesso, %s", contexto)
+                    .isTrue();
+            softly.assertThat(diasContadosEntre(prazo.inicioContagem(), prazo.vencimento(), desconsiderados,
+                            calendario))
+                    .as("CPC, art. 219: dias contados do início ao vencimento, %s", contexto).isEqualTo(prazoEmDias);
 
             softly.assertThat(prazo.dataPublicacao())
                     .as("Lei 11.419/2006, art. 4º, § 3º: publicação depois da disponibilização, %s", contexto)
                     .isAfter(disponibilizacao);
-            softly.assertThat(calendario.isDiaUtil(prazo.dataPublicacao()))
-                    .as("Lei 11.419/2006, art. 4º, § 3º: publicação em dia útil, %s", contexto).isTrue();
-            softly.assertThat(calendario.isDiaUtil(prazo.inicioContagem()))
-                    .as("CPC, art. 224, § 3º: início em dia útil, %s", contexto).isTrue();
+            softly.assertThat(calendario.permitePublicacao(prazo.dataPublicacao()))
+                    .as("Lei 11.419/2006, art. 4º, § 3º: publicação em dia com expediente, %s", contexto).isTrue();
+            softly.assertThat(disponibilizacao.plusDays(1).datesUntil(prazo.dataPublicacao())
+                            .filter(calendario::permitePublicacao).toList())
+                    .as("Lei 11.419/2006, art. 4º, § 3º: publicação no primeiro dia com expediente, %s", contexto)
+                    .isEmpty();
+
+            softly.assertThat(1 + prazoEmDias + prazo.diasDesconsiderados().size())
+                    .as("cada dia até o vencimento é publicação, dia contado ou desconsiderado, %s", contexto)
+                    .isEqualTo(ChronoUnit.DAYS.between(disponibilizacao, prazo.vencimento()));
             softly.assertThat(prazo.diasDesconsiderados())
-                    .as("dias desconsiderados são todos os dias sem contagem até o vencimento, %s", contexto)
-                    .containsExactlyElementsOf(diasSemContagemEntre(disponibilizacao, prazo.vencimento(), calendario));
+                    .as("dias desconsiderados em ordem, sem dia útil e sem a publicação, %s", contexto)
+                    .isSortedAccordingTo((a, b) -> a.data().compareTo(b.data()))
+                    .allSatisfy(dia -> {
+                        softly.assertThat(dia.data()).isAfter(disponibilizacao).isBeforeOrEqualTo(prazo.vencimento())
+                                .isNotEqualTo(prazo.dataPublicacao());
+                        softly.assertThat(calendario.isDiaUtil(dia.data())).isFalse();
+                    });
+            softly.assertThat(prazo.diasDesconsiderados())
+                    .as("CPC, art. 220: o recesso nunca desloca a publicação, %s", contexto)
+                    .filteredOn(dia -> dia.motivo() == RECESSO)
+                    .allSatisfy(dia -> softly.assertThat(dia.data()).isAfter(prazo.dataPublicacao()));
         });
 
         softly.assertAll();
     }
 
-    private static long diasUteisEntre(LocalDate inicio, LocalDate fim, CalendarioForense calendario) {
-        return inicio.datesUntil(fim.plusDays(1)).filter(calendario::isDiaUtil).count();
-    }
-
-    private static List<DiaDesconsiderado> diasSemContagemEntre(
-            LocalDate disponibilizacao, LocalDate vencimento, CalendarioForense calendario) {
-        return disponibilizacao.plusDays(1).datesUntil(vencimento.plusDays(1))
-                .filter(data -> !calendario.isDiaUtil(data))
-                .map(data -> (DiaDesconsiderado) calendario.situacao(data))
-                .toList();
+    /**
+     * Dias que contam no prazo entre o início e o vencimento, sem os que foram desconsiderados.
+     */
+    private static long diasContadosEntre(LocalDate inicio, LocalDate vencimento, Set<LocalDate> desconsiderados,
+            CalendarioForense calendario) {
+        return inicio.datesUntil(vencimento.plusDays(1))
+                .filter(calendario::contaNoPrazo)
+                .filter(data -> !desconsiderados.contains(data))
+                .count();
     }
 }

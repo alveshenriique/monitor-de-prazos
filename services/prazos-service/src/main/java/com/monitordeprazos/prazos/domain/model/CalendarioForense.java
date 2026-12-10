@@ -16,9 +16,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Diz se uma data é dia útil para contagem de prazo e, se não for, por qual motivo.
+ * Diz se uma data é dia útil pleno e, se não for, qual a restrição e o seu motivo.
  *
- * <p>Considera fins de semana, feriados nacionais fixos, feriados móveis calculados a partir da Páscoa,
+ * <p>Considera fins de semana, feriados nacionais fixos, feriados forenses calculados a partir da Páscoa,
  * o recesso de 20 de dezembro a 20 de janeiro e as suspensões cadastradas recebidas no construtor.
  * Quando um dia tem mais de um motivo, vale a ordem de {@link MotivoDesconsideracao}.
  * As regras e a base legal estão em docs/REGRAS-DE-PRAZO.md.
@@ -70,20 +70,43 @@ public final class CalendarioForense {
 
     public SituacaoDoDia situacao(LocalDate data) {
         Objects.requireNonNull(data, "data");
-        Optional<DiaDesconsiderado> desconsiderado = fimDeSemana(data)
+        Optional<DiaComRestricao> restricao = fimDeSemana(data)
                 .or(() -> feriadoNacional(data))
                 .or(() -> feriadoForense(data))
                 .or(() -> recesso(data))
                 .or(() -> suspensao(data));
-        return desconsiderado.isPresent() ? desconsiderado.get() : new DiaUtil(data);
+        return restricao.isPresent() ? restricao.get() : new DiaUtil(data);
     }
 
+    /**
+     * Dia útil pleno: pode ser início da contagem ou vencimento.
+     */
     public boolean isDiaUtil(LocalDate data) {
         return situacao(data) instanceof DiaUtil;
     }
 
     /**
-     * Primeiro dia útil estritamente posterior à data informada.
+     * Se a intimação pode se considerar publicada nesta data. Lei 11.419/2006, art. 4º, § 3º.
+     */
+    public boolean permitePublicacao(LocalDate data) {
+        return switch (situacao(data)) {
+            case DiaUtil dia -> true;
+            case DiaComRestricao dia -> dia.motivo().permitePublicacao();
+        };
+    }
+
+    /**
+     * Se a data entra na contagem quando cai entre o início e o vencimento. CPC, art. 219.
+     */
+    public boolean contaNoPrazo(LocalDate data) {
+        return switch (situacao(data)) {
+            case DiaUtil dia -> true;
+            case DiaComRestricao dia -> dia.motivo().contaNoMeioDoPrazo();
+        };
+    }
+
+    /**
+     * Primeiro dia útil pleno estritamente posterior à data informada.
      */
     public LocalDate proximoDiaUtilApos(LocalDate data) {
         LocalDate candidato = data.plusDays(1);
@@ -93,46 +116,46 @@ public final class CalendarioForense {
         return candidato;
     }
 
-    private static Optional<DiaDesconsiderado> fimDeSemana(LocalDate data) {
+    private static Optional<DiaComRestricao> fimDeSemana(LocalDate data) {
         return switch (data.getDayOfWeek()) {
-            case SATURDAY -> Optional.of(new DiaDesconsiderado(data, FIM_DE_SEMANA, "Sábado"));
-            case SUNDAY -> Optional.of(new DiaDesconsiderado(data, FIM_DE_SEMANA, "Domingo"));
+            case SATURDAY -> Optional.of(new DiaComRestricao(data, FIM_DE_SEMANA, "Sábado"));
+            case SUNDAY -> Optional.of(new DiaComRestricao(data, FIM_DE_SEMANA, "Domingo"));
             default -> Optional.empty();
         };
     }
 
-    private static Optional<DiaDesconsiderado> feriadoNacional(LocalDate data) {
+    private static Optional<DiaComRestricao> feriadoNacional(LocalDate data) {
         return Optional.ofNullable(FERIADOS_NACIONAIS_FIXOS.get(MonthDay.from(data)))
                 .filter(feriado -> feriado.vigenteEm(data.getYear()))
-                .map(feriado -> new DiaDesconsiderado(data, FERIADO_NACIONAL, feriado.nome()));
+                .map(feriado -> new DiaComRestricao(data, FERIADO_NACIONAL, feriado.nome()));
     }
 
-    private static Optional<DiaDesconsiderado> feriadoForense(LocalDate data) {
+    private static Optional<DiaComRestricao> feriadoForense(LocalDate data) {
         LocalDate pascoa = Pascoa.domingoDePascoa(data.getYear());
         if (data.equals(pascoa.minusDays(48)) || data.equals(pascoa.minusDays(47))) {
-            return Optional.of(new DiaDesconsiderado(data, FERIADO_FORENSE, "Carnaval"));
+            return Optional.of(new DiaComRestricao(data, FERIADO_FORENSE, "Carnaval"));
         }
         if (data.equals(pascoa.minusDays(2))) {
-            return Optional.of(new DiaDesconsiderado(data, FERIADO_FORENSE, "Sexta-feira Santa"));
+            return Optional.of(new DiaComRestricao(data, FERIADO_FORENSE, "Sexta-feira Santa"));
         }
         if (data.equals(pascoa.plusDays(60))) {
-            return Optional.of(new DiaDesconsiderado(data, FERIADO_FORENSE, "Corpus Christi"));
+            return Optional.of(new DiaComRestricao(data, FERIADO_FORENSE, "Corpus Christi"));
         }
         return Optional.empty();
     }
 
-    private static Optional<DiaDesconsiderado> recesso(LocalDate data) {
+    private static Optional<DiaComRestricao> recesso(LocalDate data) {
         MonthDay diaDoAno = MonthDay.from(data);
         boolean noRecesso = !diaDoAno.isBefore(INICIO_RECESSO) || !diaDoAno.isAfter(FIM_RECESSO);
         return noRecesso
-                ? Optional.of(new DiaDesconsiderado(data, RECESSO, "Recesso forense"))
+                ? Optional.of(new DiaComRestricao(data, RECESSO, "Recesso forense"))
                 : Optional.empty();
     }
 
-    private Optional<DiaDesconsiderado> suspensao(LocalDate data) {
+    private Optional<DiaComRestricao> suspensao(LocalDate data) {
         return suspensoes.stream()
                 .filter(suspensao -> suspensao.contem(data))
                 .findFirst()
-                .map(suspensao -> new DiaDesconsiderado(data, SUSPENSAO, suspensao.motivo()));
+                .map(suspensao -> new DiaComRestricao(data, SUSPENSAO, suspensao.motivo()));
     }
 }

@@ -30,7 +30,7 @@ class CalendarioForenseTest {
     @ParameterizedTest(name = "{0}: {1} é {2}, {3}")
     @MethodSource("diasDesconsiderados")
     void classificaDiasSemContagem(String baseLegal, LocalDate data, MotivoDesconsideracao motivo, String descricao) {
-        assertThat(SEM_SUSPENSOES.situacao(data)).isEqualTo(new DiaDesconsiderado(data, motivo, descricao));
+        assertThat(SEM_SUSPENSOES.situacao(data)).isEqualTo(new DiaComRestricao(data, motivo, descricao));
         assertThat(SEM_SUSPENSOES.isDiaUtil(data)).isFalse();
     }
 
@@ -109,7 +109,7 @@ class CalendarioForenseTest {
     @ParameterizedTest(name = "{0}: {1} é {2}")
     @MethodSource("diasComSuspensaoCadastrada")
     void aplicaSuspensoesComPrecedencia(String regra, LocalDate data, MotivoDesconsideracao motivo, String descricao) {
-        assertThat(COM_SUSPENSOES.situacao(data)).isEqualTo(new DiaDesconsiderado(data, motivo, descricao));
+        assertThat(COM_SUSPENSOES.situacao(data)).isEqualTo(new DiaComRestricao(data, motivo, descricao));
     }
 
     static Stream<Arguments> diasComSuspensaoCadastrada() {
@@ -126,6 +126,22 @@ class CalendarioForenseTest {
                         "Recesso forense"),
                 Arguments.of("CPC, art. 216: feriado local cadastrado", LocalDate.of(2026, 8, 11), SUSPENSAO,
                         "Dia do Advogado no tribunal"));
+    }
+
+    @ParameterizedTest(name = "{0}: {1} permite publicação = {2}, conta no prazo = {3}")
+    @CsvSource({
+            "'CPC, art. 219, dia útil', 2026-03-09, true, true",
+            "'CPC, art. 216, fim de semana', 2026-03-07, false, false",
+            "'Lei 662/1949, feriado nacional', 2026-04-21, false, false",
+            "'CPC, art. 216, feriado forense', 2026-02-16, false, false",
+            "'CPC, art. 220, recesso suspende a contagem e não a publicação', 2026-12-21, true, false",
+            "'CPC, art. 220, último dia do recesso', 2027-01-20, true, false",
+            "'Precedência: domingo no recesso não permite publicação', 2026-12-20, false, false",
+            "'Precedência: Natal no recesso não permite publicação', 2026-12-25, false, false"
+    })
+    void defineEfeitoNaPublicacaoENaContagem(String regra, LocalDate data, boolean publicacao, boolean contagem) {
+        assertThat(SEM_SUSPENSOES.permitePublicacao(data)).as("permite publicação").isEqualTo(publicacao);
+        assertThat(SEM_SUSPENSOES.contaNoPrazo(data)).as("conta no prazo").isEqualTo(contagem);
     }
 
     @Test
