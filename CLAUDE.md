@@ -1,0 +1,65 @@
+# Monitor de Prazos
+
+Sistema orientado a eventos para cálculo e monitoramento de prazos processuais. Java 21, Spring Boot, Kafka, PostgreSQL e React.
+
+O planejamento completo está em `docs/PLANEJAMENTO.md`. Leia antes de começar qualquer fase.
+
+## Precedência
+
+Este arquivo e `docs/PLANEJAMENTO.md` prevalecem sobre qualquer skill em `.claude/skills/`. Em caso de conflito, siga este arquivo e aponte o conflito no resumo da fase.
+
+## Forma de trabalho
+
+- Trabalhe uma fase por vez, numa branch `feat/fase-N-nome`.
+- Execute você mesmo build, testes e validações. Não peça ao usuário para rodar comandos de validação.
+- Ao terminar a fase, pare e entregue um resumo: o que foi feito, como foi validado e decisões tomadas.
+- Registre toda decisão técnica relevante em `docs/DECISOES.md`, com a alternativa descartada e o motivo.
+- Não adicione dependências fora da stack do planejamento sem justificar em `docs/DECISOES.md`.
+
+## Arquitetura
+
+Hexagonal em cada serviço. Estrutura de pacotes e regras na seção 3 do planejamento.
+
+- `domain` não importa nada fora de `java.*`.
+- `application` só pode usar `@Transactional` como anotação de framework.
+- Beans de domínio e aplicação são montados em `config`, nunca anotados com `@Service` ou `@Component`.
+- Toda regra de arquitetura tem um teste ArchUnit correspondente.
+
+## Código
+
+- Termos de negócio em português: `Prazo`, `Publicacao`, `Intimacao`, `Processo`.
+- Termos técnicos em inglês: `Repository`, `Adapter`, `Port`, `Controller`, `Config`.
+- Use recursos modernos do Java 21: records para objetos de valor e eventos, sealed interfaces para resultados, pattern matching.
+- Injeção por construtor. Sem `@Autowired` em campo.
+- Datas com `java.time`. Nunca `Date` ou `Calendar`.
+- Configuração externa em `application.yml` com variáveis de ambiente. Nada de credencial no código.
+
+## Testes
+
+- Regras de prazo: testes unitários parametrizados, cada caso citando o artigo de lei.
+- Integração: Testcontainers com Kafka e Postgres reais. Sem mocks de Kafka.
+- Assíncrono: Awaitility. Nunca `Thread.sleep`.
+- Uma fase só termina com `mvn verify` verde em todos os serviços.
+
+## Mensageria
+
+- Todo evento usa o envelope da seção 5 do planejamento.
+- Publicação sempre via outbox. Nunca publique no Kafka direto de um caso de uso.
+- Todo consumidor é idempotente e tem retry com DLT.
+
+## Git
+
+- Conventional Commits com descrição em português. Exemplo: `feat(prazos): calcula vencimento em dias úteis`.
+- Sem trailers de coautoria, sem rodapé de ferramenta e sem link de sessão nas mensagens de commit e PR.
+- Commits pequenos e coesos.
+
+## Documentação
+
+- Documentação em português.
+- Sem ADRs. Decisões vão em `docs/DECISOES.md`.
+- README é capa curta. Detalhes ficam em `docs/`.
+- Não use travessão nem parênteses como pontuação em textos de documentação.
+
+## Comandos
+
+Preencher na fase 1 com os comandos reais de build, testes e subida do ambiente.

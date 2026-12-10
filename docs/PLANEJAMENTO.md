@@ -1,0 +1,150 @@
+# Monitor de Prazos: planejamento
+
+Documento de referência do projeto. O Claude Code lê este arquivo antes de cada fase.
+
+## 1. O que é
+
+Sistema orientado a eventos que recebe publicações de intimação, calcula o prazo processual em dias úteis e avisa o advogado em tempo real. O foco do repositório é demonstrar engenharia backend: arquitetura hexagonal, mensageria com Kafka, consistência entre banco e mensageria e testes de integração com infraestrutura real.
+
+Problema de negócio: um prazo perdido custa caro ao escritório e ao cliente. O sistema precisa garantir que nenhuma publicação recebida deixe de gerar prazo e que nenhum aviso seja enviado duas vezes, mesmo quando um serviço cai no meio do processo.
+
+## 2. Stack
+
+| Camada | Escolha |
+|---|---|
+| Linguagem | Java 21 LTS |
+| Framework | Spring Boot, versão estável mais recente no start.spring.io |
+| Build | Maven |
+| Mensageria | Apache Kafka em modo KRaft, sem Zookeeper |
+| Banco | PostgreSQL, um banco por serviço, migrações com Flyway |
+| Testes | JUnit 5, AssertJ, ArchUnit, Testcontainers, Awaitility |
+| Front | React, Vite e TypeScript |
+| Infra local | Docker Compose, com Kafka UI para inspecionar tópicos |
+| CI | GitHub Actions |
+
+Fora do escopo desta versão: autenticação, Kubernetes, deploy em nuvem, schema registry e raspagem de diário oficial. Ficam listados como evoluções no README.
+
+## 3. Arquitetura
+
+### Serviços
+
+**prazos-service**
+Recebe publicações por dois adaptadores de entrada, ambos chamando o mesmo caso de uso:
+1. REST: `POST /api/publicacoes`, usado pelo botão de simulação do painel.
+2. Kafka: consumidor do tópico `publicacoes.recebidas`, alimentado por um script simulador.
+
+Calcula o prazo, grava o prazo e o evento na tabela outbox na mesma transação e um relay publica o evento no Kafka.
+
+**notificacao-service**
+Consome `prazos.calculados` de forma idempotente, registra a notificação e envia ao painel via Server-Sent Events.
+
+**web**
+Painel React que lista os prazos, destaca os mais urgentes e recebe atualizações ao vivo.
+
+### Fluxo
+
+```mermaid
+flowchart LR
+    SIM[Script simulador] -->|publicacoes.recebidas| K1[(Kafka)]
+    WEB[Painel React] -->|POST /api/publicacoes| PS
+    K1 --> PS[prazos-service]
+    PS -->|mesma transação| DB1[(Postgres prazos + outbox)]
+    DB1 -->|relay| K2[(Kafka prazos.calculados)]
+    K2 --> NS[notificacao-service]
+    NS --> DB2[(Postgres notificações)]
+    NS -->|SSE| WEB
+    K2 -.falha após retries.-> DLT[(prazos.calculados.dlt)]
+```
+
+### Estrutura hexagonal de cada serviço
+
+```
+com.monitordeprazos.<servico>
+├── domain/                 regras puras, sem framework
+│   ├── model/
+│   └── service/
+├── application/
+│   ├── port/in/            casos de uso expostos
+│   ├── port/out/           o que o núcleo precisa do mundo externo
+│   └── service/            implementação dos casos de uso
+├── adapter/
+│   ├── in/web/
+│   ├── in/kafka/
+│   ├── out/persistence/
+│   └── out/kafka/
+└── config/                 montagem dos beans
+```
+
+Regras verificadas por ArchUnit:
+- `domain` depende apenas de `java.*`.
+- `application` depende de `domain`. A única anotação de framework permitida é `@Transactional`.
+- `adapter` depende de `application.port`, nunca de outro adaptador.
+- Classes de `domain` e `application` não são anotadas como beans. A montagem fica em `config`.
+
+## 4. Regras de prazo
+
+Versão simplificada e documentada das regras do CPC. Toda regra vira teste unitário parametrizado.
+
+1. Prazos contados em dias úteis, conforme o art. 219 do CPC.
+2. Exclui o dia do começo e inclui o dia do vencimento, conforme o art. 224.
+3. Publicação no DJe: a data de publicação é o primeiro dia útil seguinte à disponibilização, e o prazo começa no primeiro dia útil seguinte à publicação, conforme a Lei 11.419/2006, art. 4º.
+4. Se o vencimento cair em dia sem expediente, prorroga para o próximo dia útil.
+5. Recesso forense de 20 de dezembro a 20 de janeiro suspende a contagem, conforme o art. 220.
+6. Feriados nacionais calculados em código, incluindo os móveis. Feriados locais e suspensões do tribunal ficam numa tabela cadastrável.
+
+As regras devem ser revisadas por uma advogada antes da publicação do repositório. Os casos de teste citam o artigo correspondente.
+
+## 5. Eventos
+
+Envelope comum em JSON:
+
+```json
+{
+  "eventId": "uuid",
+  "eventType": "PrazoCalculado",
+  "eventVersion": 1,
+  "occurredAt": "2027-01-15T10:00:00Z",
+  "payload": { }
+}
+```
+
+| Tópico | Evento | Chave | Produtor | Consumidor |
+|---|---|---|---|---|
+| `publicacoes.recebidas` | PublicacaoRecebida | número do processo | simulador | prazos-service |
+| `prazos.calculados` | PrazoCalculado | número do processo | prazos-service via outbox | notificacao-service |
+| `prazos.calculados.dlt` | mesmo evento | mesma chave | retry do consumidor | inspeção manual |
+
+A chave por número do processo garante a ordem dos eventos de um mesmo processo.
+
+## 6. Garantias de confiabilidade
+
+| Problema | Solução |
+|---|---|
+| Gravar no banco e falhar ao publicar no Kafka | Outbox transacional com relay por polling usando `FOR UPDATE SKIP LOCKED` |
+| Mensagem entregue mais de uma vez | Consumidor idempotente com tabela de eventos processados |
+| Mensagem que sempre falha | Retry com backoff exponencial e envio ao dead letter topic |
+| Ordem de eventos do mesmo processo | Partição definida pela chave |
+
+## 7. Fases
+
+Cada fase vive numa branch própria, termina com build e testes verdes e só segue após revisão do Henrique.
+
+| Fase | Entrega | Critério de pronto |
+|---|---|---|
+| 1. Fundação | Monorepo, Docker Compose com Kafka, Kafka UI e Postgres, esqueleto dos dois serviços com health check, Flyway e CI | `docker compose up` sobe tudo e o CI passa |
+| 2. Núcleo de prazos | Domínio puro com as regras da seção 4, testes parametrizados e ArchUnit | Todas as regras cobertas por teste |
+| 3. Entrada e persistência | Adaptador REST, consumidor Kafka idempotente, persistência JPA e tabela outbox | Publicação via REST e via Kafka gera prazo no banco |
+| 4. Publicação confiável | Relay da outbox, evento PrazoCalculado, retry e DLT, testes ponta a ponta com Testcontainers | Teste prova que nenhum evento se perde nem duplica |
+| 5. Notificação | notificacao-service consumindo, persistindo e enviando via SSE | Evento publicado aparece no endpoint SSE |
+| 6. Painel | Front React com lista ao vivo, urgência e botão de simulação | Fluxo completo visível no navegador |
+| 7. Vitrine | README, diagrama, GIF da demo, docs finais e post do LinkedIn | Repositório público e post publicado |
+
+Estimativa total: duas a três semanas.
+
+## 8. Documentação final
+
+- `README.md`: capa curta com problema, GIF, diagrama, como rodar e links para docs.
+- `docs/ARQUITETURA.md`: hexagonal, serviços e fluxo.
+- `docs/REGRAS-DE-PRAZO.md`: regras com base legal.
+- `docs/EVENTOS.md`: contratos dos eventos.
+- `docs/DECISOES.md`: decisões técnicas e alternativas descartadas.

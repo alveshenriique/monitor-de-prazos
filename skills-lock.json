@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "clean-architecture": {
+      "commit": "fe73fb33a09ee6562eeec7415a3f9a3bcf795177",
+      "computedHash": "321ef62377a64f636bc0cc45c8009c0585e07f2966586b5c67d4df7ec08e81c0",
+      "skillPath": "plugins/developer-kit-java/skills/clean-architecture/SKILL.md",
+      "source": "giuseppe-trisciuoglio/developer-kit",
+      "sourceType": "github"
+    },
+    "java-code-review": {
+      "commit": "049043449da59b04dc8fa9967466b171be5e49a7",
+      "computedHash": "0e43e12b31d618c20d7197f9dab08e314d2ae25697cef92d6f0d0db6f9a71682",
+      "skillPath": "skills/java-code-review/SKILL.md",
+      "source": "decebals/claude-code-java",
+      "sourceType": "github"
+    },
+    "java-modern": {
+      "commit": "7ffaab51ff52f90b36da8f7363ef771ce701d119",
+      "computedHash": "bc3d90087c393895a5b9fa16974cb8de3a92ea096d28f66214e6828a71b153da",
+      "skillPath": "skills/java-modern/SKILL.md",
+      "source": "piomin/claude-ai-spring-boot",
+      "sourceType": "github"
+    },
+    "spring-boot-event-driven-patterns": {
+      "commit": "fe73fb33a09ee6562eeec7415a3f9a3bcf795177",
+      "computedHash": "0356213f52a0317689941c2cc2869853993a5095ba78f2092c73ac46edd2e50f",
+      "skillPath": "plugins/developer-kit-java/skills/spring-boot-event-driven-patterns/SKILL.md",
+      "source": "giuseppe-trisciuoglio/developer-kit",
+      "sourceType": "github"
+    },
+    "testing-patterns": {
+      "commit": "7ffaab51ff52f90b36da8f7363ef771ce701d119",
+      "computedHash": "57d9ceb811c963171fdb1f435655305df385bca1cd449033e6d3533c3411e4c7",
+      "skillPath": "skills/testing-patterns/SKILL.md",
+      "source": "piomin/claude-ai-spring-boot",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
