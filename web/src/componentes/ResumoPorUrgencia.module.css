@@ -1,105 +1,124 @@
 .resumo {
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
 }
 
-/* Uma régua contínua, dividida por fios, em vez de cartões soltos. */
-.regua {
+/* Os fios entre os indicadores são o fundo da faixa aparecendo pelo espaço de 1px entre eles. */
+.faixa {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  border: 1px solid var(--linha);
-  border-radius: var(--raio);
-  background: var(--folha);
+  gap: 1px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  background: var(--borda);
   overflow: hidden;
 }
 
-.regua > li + li {
-  border-left: 1px solid var(--linha);
+.faixa > li {
+  display: flex;
+  background: var(--superficie);
 }
 
-.contagem {
-  --cor: var(--tinta-suave);
+.indicador {
+  --cor: var(--texto-2);
+  --cor-ponto: var(--cinza-ponto);
 
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: grid;
+  gap: 0.25rem;
   width: 100%;
-  height: 100%;
-  padding: 0.875rem 1rem 1rem;
+  padding: 0.75rem 1rem;
   border: 0;
   background: none;
   text-align: left;
+  transition: background-color 120ms;
 }
 
-.contagem::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: var(--cor);
-  opacity: 0.85;
+.indicador:hover {
+  background: var(--superficie-2);
 }
 
-.contagem:hover {
-  background: color-mix(in srgb, var(--cor) 6%, var(--folha));
+.indicador:focus-visible {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px var(--destaque);
 }
 
-.contagem[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--cor) 11%, var(--folha));
-  box-shadow: inset 0 -3px 0 var(--cor);
-}
-
-.contagem[data-urgencia='VENCIDO'] {
-  --cor: var(--urg-vencido);
-}
-
-.contagem[data-urgencia='VENCE_HOJE'] {
-  --cor: var(--urg-vence-hoje);
-}
-
-.contagem[data-urgencia='CRITICO'] {
-  --cor: var(--urg-critico);
-}
-
-.contagem[data-urgencia='ATENCAO'] {
-  --cor: var(--urg-atencao);
-}
-
-.contagem[data-urgencia='NORMAL'] {
-  --cor: var(--urg-normal);
-}
-
-.numero {
-  font-size: var(--t-5);
-  font-stretch: 70%;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--cor);
-}
-
-.numero[aria-busy='true'] {
-  opacity: 0.4;
+.indicador[aria-pressed='true'] {
+  background: var(--destaque-suave);
+  box-shadow: inset 0 -2px 0 var(--destaque);
 }
 
 .rotulo {
-  margin-top: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
   font-size: var(--t-1);
-  font-weight: 550;
-  color: var(--tinta);
+  color: var(--texto-2);
+  white-space: nowrap;
 }
 
-/* No celular as cinco contagens continuam lado a lado, mais compactas, sem rolagem lateral. */
-@media (width < 40rem) {
-  .contagem {
-    padding: 0.625rem 0.5rem 0.75rem;
+.ponto {
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--cor-ponto);
+}
+
+.numero {
+  font-size: var(--t-4);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--texto-2);
+}
+
+.numero[aria-busy='true'] {
+  opacity: 0.55;
+}
+
+.indicador[data-urgencia='VENCIDO'],
+.indicador[data-urgencia='VENCE_HOJE'] {
+  --cor: var(--vermelho);
+  --cor-ponto: var(--vermelho);
+}
+
+.indicador[data-urgencia='CRITICO'] {
+  --cor: var(--laranja);
+  --cor-ponto: var(--laranja);
+}
+
+.indicador[data-urgencia='ATENCAO'] {
+  --cor-ponto: var(--ambar-ponto);
+}
+
+/* Só a urgência destacada que tem prazos ganha cor no número; zero fica cinza para não chamar atenção. */
+.indicador[data-destacada][data-com-prazos] .numero {
+  font-weight: 600;
+  color: var(--cor);
+}
+
+.indicador[data-destacada] .rotulo {
+  font-weight: 500;
+  color: var(--texto);
+}
+
+/* No celular, as três urgências que pedem ação ficam na primeira linha e as discretas na segunda. */
+@media (width < 44rem) {
+  .faixa {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .faixa > li {
+    grid-column: span 2;
+  }
+
+  .faixa > li:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+
+  .indicador {
+    padding: 0.625rem 0.75rem;
   }
 
   .numero {
-    font-size: var(--t-4);
-  }
-
-  .rotulo {
-    font-size: var(--t-0);
-    line-height: 1.2;
+    font-size: var(--t-3);
   }
 }

@@ -34,11 +34,11 @@ describe('urgência exibida', () => {
   })
 
   it.each([
-    [-3, 'Venceu há 3 dias'],
-    [-1, 'Venceu ontem'],
-    [0, 'Vence hoje'],
-    [1, 'Vence amanhã'],
-    [5, 'Vence em 5 dias'],
+    [-3, 'venceu há 3 dias'],
+    [-1, 'venceu ontem'],
+    [0, 'vence hoje'],
+    [1, 'vence amanhã'],
+    [5, 'vence em 5 dias'],
   ])('descreve %i dias como %s', (dias, texto) => {
     expect(descreverVencimento(dias)).toBe(texto)
   })

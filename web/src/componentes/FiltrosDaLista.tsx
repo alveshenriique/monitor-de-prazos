@@ -1,5 +1,4 @@
 import { URGENCIA, type Urgencia } from '../dominio/urgencia'
-import botoes from '../estilos/botoes.module.css'
 import estilos from './FiltrosDaLista.module.css'
 
 interface Props {
@@ -20,13 +19,20 @@ export function FiltrosDaLista({
   return (
     <div className={estilos.filtros}>
       <div className={estilos.busca}>
-        <label htmlFor="busca-processo">Buscar pelo número do processo</label>
+        <label htmlFor="busca-processo" className="visualmente-oculto">
+          Buscar pelo número do processo
+        </label>
+        <svg className={estilos.lupa} viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.75" />
+          <path d="m10.5 10.5 3.25 3.25" />
+        </svg>
         <input
           id="busca-processo"
+          className="mono"
           type="search"
           inputMode="numeric"
           autoComplete="off"
-          placeholder="Ex.: 0001234-03.2026"
+          placeholder="Buscar pelo número do processo"
           maxLength={25}
           value={processo}
           onChange={(evento) => {
@@ -35,17 +41,27 @@ export function FiltrosDaLista({
         />
       </div>
       <p className={estilos.situacao} aria-live="polite">
-        {urgencia && (
-          <>
-            <span>
-              Mostrando só <strong>{URGENCIA[urgencia].nome.toLowerCase()}</strong>
-            </span>
-            <button type="button" className={botoes.discreto} onClick={aoLimparUrgencia}>
-              Mostrar todos
-            </button>
-          </>
-        )}
         {atualizando && <span className={estilos.atualizando}>Atualizando</span>}
+        {urgencia && (
+          <span className={estilos.filtroAtivo} data-urgencia={urgencia}>
+            <span className={estilos.ponto} aria-hidden="true" />
+            <span>
+              <span className="visualmente-oculto">Filtrando por </span>
+              {URGENCIA[urgencia].resumo}
+            </span>
+            <button
+              type="button"
+              className={estilos.limpar}
+              onClick={aoLimparUrgencia}
+              aria-label="Limpar filtro de urgência"
+              title="Limpar filtro de urgência"
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="m4.5 4.5 7 7m0-7-7 7" />
+              </svg>
+            </button>
+          </span>
+        )}
       </p>
     </div>
   )

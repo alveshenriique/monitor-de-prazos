@@ -7,8 +7,8 @@ export type Urgencia = (typeof URGENCIAS)[number]
 interface DescricaoDaUrgencia {
   /** Nome curto, usado no selo de cada prazo. */
   nome: string
-  /** Rótulo da contagem no resumo, no singular e no plural. */
-  contagem: (quantidade: number) => string
+  /** Rótulo do indicador no resumo. */
+  resumo: string
   /** Critério, em dias corridos, para explicar o selo. */
   criterio: string
 }
@@ -16,27 +16,27 @@ interface DescricaoDaUrgencia {
 export const URGENCIA: Record<Urgencia, DescricaoDaUrgencia> = {
   VENCIDO: {
     nome: 'Vencido',
-    contagem: (n) => (n === 1 ? 'vencido' : 'vencidos'),
+    resumo: 'Vencidos',
     criterio: 'O vencimento já passou.',
   },
   VENCE_HOJE: {
     nome: 'Vence hoje',
-    contagem: (n) => (n === 1 ? 'vence hoje' : 'vencem hoje'),
+    resumo: 'Vencem hoje',
     criterio: 'O último dia do prazo é hoje.',
   },
   CRITICO: {
     nome: 'Crítico',
-    contagem: (n) => (n === 1 ? 'crítico' : 'críticos'),
+    resumo: 'Críticos',
     criterio: 'Vence em 1 ou 2 dias corridos.',
   },
   ATENCAO: {
     nome: 'Atenção',
-    contagem: () => 'em atenção',
+    resumo: 'Em atenção',
     criterio: 'Vence em 3 a 5 dias corridos.',
   },
   NORMAL: {
     nome: 'Normal',
-    contagem: (n) => (n === 1 ? 'normal' : 'normais'),
+    resumo: 'Normais',
     criterio: 'Vence em mais de 5 dias corridos.',
   },
 }
@@ -54,13 +54,18 @@ export function calcularUrgencia(vencimento: DataIso, hoje: DataIso): Urgencia {
   return 'NORMAL'
 }
 
-/** Frase curta sobre o vencimento, a partir dos dias corridos até ele. */
+/** Frase curta sobre o vencimento, a partir dos dias corridos até ele. Ex.: vence em 4 dias. */
 export function descreverVencimento(dias: number): string {
-  if (dias < -1) return `Venceu há ${Math.abs(dias)} dias`
-  if (dias === -1) return 'Venceu ontem'
-  if (dias === 0) return 'Vence hoje'
-  if (dias === 1) return 'Vence amanhã'
-  return `Vence em ${dias} dias`
+  if (dias < -1) return `venceu há ${Math.abs(dias)} dias`
+  if (dias === -1) return 'venceu ontem'
+  if (dias === 0) return 'vence hoje'
+  if (dias === 1) return 'vence amanhã'
+  return `vence em ${dias} dias`
+}
+
+/** As urgências que pedem ação imediata e ganham destaque no resumo e na lista. */
+export function ehUrgente(urgencia: Urgencia): boolean {
+  return urgencia === 'VENCIDO' || urgencia === 'VENCE_HOJE'
 }
 
 export interface UrgenciaExibida {
