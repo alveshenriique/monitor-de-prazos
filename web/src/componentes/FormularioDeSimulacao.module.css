@@ -1,0 +1,92 @@
+.formulario {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.introducao {
+  max-width: 60ch;
+  color: var(--tinta-suave);
+}
+
+.campo {
+  display: grid;
+  align-content: start;
+  gap: 0.375rem;
+}
+
+.campo label {
+  font-size: var(--t-1);
+  font-weight: 600;
+}
+
+.campo input {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  background: var(--folha);
+  font-variant-numeric: tabular-nums;
+}
+
+.campo input:focus-visible {
+  border-color: var(--caneta);
+}
+
+.campo input[aria-invalid='true'] {
+  border-color: var(--urg-vencido);
+  background: var(--urg-vencido-fundo);
+}
+
+.comBotao {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
+.linha {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.erroDoCampo {
+  font-size: var(--t-1);
+  color: var(--urg-vencido);
+}
+
+.erroGeral,
+.sucesso {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--urg-vencido);
+  border-radius: var(--raio-pequeno);
+  background: var(--urg-vencido-fundo);
+  font-size: var(--t-1);
+}
+
+.sucesso {
+  border-left-color: var(--urg-normal);
+  background: var(--urg-normal-fundo);
+}
+
+.tituloDoErro {
+  font-weight: 700;
+}
+
+.formulario > button[type='submit'] {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding-inline: 1.5rem;
+}
+
+@media (width < 30rem) {
+  .comBotao,
+  .linha {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .formulario > button[type='submit'] {
+    justify-self: stretch;
+  }
+}
