@@ -1,11 +1,11 @@
 .formulario {
   display: grid;
   gap: 1.25rem;
+  max-width: 36rem;
 }
 
 .introducao {
-  max-width: 60ch;
-  color: var(--tinta-suave);
+  color: var(--texto-2);
 }
 
 .campo {
@@ -16,31 +16,44 @@
 
 .campo label {
   font-size: var(--t-1);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .campo input {
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   padding: 0 0.75rem;
-  border: 1px solid var(--linha-forte);
+  border: 1px solid var(--borda-forte);
   border-radius: var(--raio);
-  background: var(--folha);
+  background: var(--superficie);
   font-variant-numeric: tabular-nums;
 }
 
+.campo input:hover {
+  border-color: var(--texto-3);
+}
+
 .campo input:focus-visible {
-  border-color: var(--caneta);
+  border-color: var(--destaque);
+  border-radius: var(--raio);
 }
 
 .campo input[aria-invalid='true'] {
-  border-color: var(--urg-vencido);
-  background: var(--urg-vencido-fundo);
+  border-color: var(--vermelho);
 }
 
 .comBotao {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.5rem;
+}
+
+.comBotao button {
+  min-height: 2.5rem;
+}
+
+/* O erro do número fica logo abaixo do campo, antes do botão quando eles empilham no celular. */
+.comBotao .erroDoCampo {
+  grid-column: 1;
 }
 
 .linha {
@@ -51,39 +64,47 @@
 
 .erroDoCampo {
   font-size: var(--t-1);
-  color: var(--urg-vencido);
+  color: var(--vermelho);
 }
 
 .erroGeral,
 .sucesso {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.125rem;
   padding: 0.75rem 1rem;
-  border-left: 4px solid var(--urg-vencido);
-  border-radius: var(--raio-pequeno);
-  background: var(--urg-vencido-fundo);
-  font-size: var(--t-1);
+  border: 1px solid #f4c7c2;
+  border-radius: var(--raio);
+  background: var(--vermelho-suave);
+  font-size: var(--t-2);
+}
+
+.erroGeral .tituloDoAviso {
+  color: var(--vermelho);
 }
 
 .sucesso {
-  border-left-color: var(--urg-normal);
-  background: var(--urg-normal-fundo);
+  border-color: var(--destaque-borda);
+  background: var(--destaque-suave);
 }
 
-.tituloDoErro {
-  font-weight: 700;
+.tituloDoAviso {
+  font-weight: 600;
 }
 
 .formulario > button[type='submit'] {
   justify-self: start;
-  min-height: 2.75rem;
-  padding-inline: 1.5rem;
+  min-height: 2.5rem;
+  padding-inline: 1.25rem;
 }
 
 @media (width < 30rem) {
   .comBotao,
   .linha {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .comBotao button {
+    order: 1;
   }
 
   .formulario > button[type='submit'] {
