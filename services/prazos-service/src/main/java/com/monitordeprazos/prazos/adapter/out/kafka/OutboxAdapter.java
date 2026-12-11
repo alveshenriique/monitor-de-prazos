@@ -1,4 +1,4 @@
-package com.monitordeprazos.prazos.adapter.out.persistence;
+package com.monitordeprazos.prazos.adapter.out.kafka;
 
 import com.monitordeprazos.prazos.application.port.out.EventoDeIntegracao;
 import com.monitordeprazos.prazos.application.port.out.PrazoCalculado;
@@ -8,7 +8,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Grava os eventos de integração na tabela outbox, na transação do caso de uso.
- * A publicação no Kafka é feita depois, por um relay que lê as linhas pendentes.
+ * A publicação no Kafka é feita depois pelo {@link OutboxRelay}, que lê as linhas pendentes.
  * O payload gravado é o do contrato em docs/EVENTOS.md; o envelope é montado na publicação.
  */
 @Component

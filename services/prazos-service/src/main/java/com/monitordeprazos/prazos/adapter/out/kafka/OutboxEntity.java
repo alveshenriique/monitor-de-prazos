@@ -1,7 +1,9 @@
-package com.monitordeprazos.prazos.adapter.out.persistence;
+package com.monitordeprazos.prazos.adapter.out.kafka;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
@@ -16,6 +18,8 @@ import org.springframework.data.domain.Persistable;
 @Entity
 @Table(name = "outbox")
 class OutboxEntity implements Persistable<UUID> {
+
+    static final int TAMANHO_MAXIMO_DO_ERRO = 2000;
 
     @Id
     private UUID id;
@@ -42,11 +46,27 @@ class OutboxEntity implements Persistable<UUID> {
     @Column(name = "ocorrido_em", nullable = false)
     private Instant ocorridoEm;
 
+    @Column(name = "sequencia", insertable = false, updatable = false)
+    private Long sequencia;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private StatusOutbox status;
+
     @Column(name = "publicado_em")
     private Instant publicadoEm;
 
     @Column(name = "tentativas", nullable = false)
     private int tentativas;
+
+    @Column(name = "proxima_tentativa_em")
+    private Instant proximaTentativaEm;
+
+    @Column(name = "ultimo_erro", length = TAMANHO_MAXIMO_DO_ERRO)
+    private String ultimoErro;
+
+    @Column(name = "falhou_em")
+    private Instant falhouEm;
 
     @Transient
     private boolean novo = true;
@@ -64,6 +84,7 @@ class OutboxEntity implements Persistable<UUID> {
         this.chaveParticao = chaveParticao;
         this.payload = payload;
         this.ocorridoEm = ocorridoEm;
+        this.status = StatusOutbox.PENDENTE;
         this.tentativas = 0;
     }
 
@@ -81,6 +102,31 @@ class OutboxEntity implements Persistable<UUID> {
     @PostPersist
     void marcarComoPersistido() {
         novo = false;
+    }
+
+    void marcarPublicada(Instant agora) {
+        status = StatusOutbox.PUBLICADO;
+        publicadoEm = agora;
+        proximaTentativaEm = null;
+    }
+
+    /**
+     * Registra uma tentativa que falhou. Ao atingir o limite a linha passa a FALHA e sai da fila;
+     * antes disso fica pendente até {@code proximaTentativa}.
+     *
+     * @return {@code true} se a falha passou a ser definitiva
+     */
+    boolean registrarFalha(String erro, Instant agora, Instant proximaTentativa, int limiteDeTentativas) {
+        tentativas++;
+        ultimoErro = erro.length() > TAMANHO_MAXIMO_DO_ERRO ? erro.substring(0, TAMANHO_MAXIMO_DO_ERRO) : erro;
+        if (tentativas >= limiteDeTentativas) {
+            status = StatusOutbox.FALHA;
+            falhouEm = agora;
+            proximaTentativaEm = null;
+            return true;
+        }
+        proximaTentativaEm = proximaTentativa;
+        return false;
     }
 
     String getTipoAgregado() {
@@ -111,8 +157,8 @@ class OutboxEntity implements Persistable<UUID> {
         return ocorridoEm;
     }
 
-    Instant getPublicadoEm() {
-        return publicadoEm;
+    StatusOutbox getStatus() {
+        return status;
     }
 
     int getTentativas() {
