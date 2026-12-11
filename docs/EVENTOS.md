@@ -243,7 +243,7 @@ retry:3000
 
 id:0b7e4d2c-9a1f-4c3e-8d6b-5f2a1e0c9b8a
 event:prazo-monitorado
-data:{"prazoId":"8bdd13de-304f-4526-a5f0-f3027b6aa90a","numeroProcesso":"0001234-03.2026.8.26.0100","dataPublicacao":"2026-04-07","inicioContagem":"2026-04-10","vencimento":"2026-04-16","diasUteis":5,"diasDesconsiderados":[{"data":"2026-04-08","motivo":"SUSPENSAO_DE_PRAZO","descricao":"Portaria 12/2026 do TJSP"}],"urgencia":"CRITICO","diasCorridosAteVencimento":2}
+data: {"prazoId":"8bdd13de-304f-4526-a5f0-f3027b6aa90a","numeroProcesso":"0001234-03.2026.8.26.0100","dataPublicacao":"2026-04-07","inicioContagem":"2026-04-10","vencimento":"2026-04-16","diasUteis":5,"diasDesconsiderados":[{"data":"2026-04-08","motivo":"SUSPENSAO_DE_PRAZO","descricao":"Portaria 12/2026 do TJSP"}],"urgencia":"CRITICO","diasCorridosAteVencimento":2}
 ```
 
 ### Garantias
