@@ -13,7 +13,7 @@ O painel fica em `http://localhost:3000`. Ele lista os prazos em ordem de vencim
 
 ![Painel com a lista de prazos](docs/img/painel-lista-notebook.png)
 
-![Detalhe de um prazo que atravessa o recesso forense](docs/img/painel-detalhe-recesso-notebook.png)
+![Calendário de um prazo que atravessa o recesso forense](docs/img/painel-calendario-recesso-notebook.png)
 
 Para enviar publicações de exemplo pelo Kafka:
 
