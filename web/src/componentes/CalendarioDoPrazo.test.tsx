@@ -37,18 +37,17 @@ describe('calendário do detalhe', () => {
 
     const dezembro = within(screen.getByRole('table', { name: 'dezembro de 2026' }))
     const janeiro = within(screen.getByRole('table', { name: 'janeiro de 2027' }))
-    expect(dezembro.getAllByText('Recesso forense, 22/12 a 20/01')).toHaveLength(1)
-    expect(janeiro.getAllByText('Recesso forense, 22/12 a 20/01')).toHaveLength(1)
+    expect(dezembro.getAllByText('Recesso forense, 20/12 a 20/01')).toHaveLength(1)
+    expect(janeiro.getAllByText('Recesso forense, 20/12 a 20/01')).toHaveLength(1)
 
     const diaDoRecesso = celula(/^23 de dezembro de 2026: não contado, recesso forense/)
     expect(diaDoRecesso).toHaveAttribute('data-faixa', 'sim')
     expect(
       within(diaDoRecesso).queryByText(/recesso|rec\./i, { ignore: '.visualmente-oculto' }),
     ).toBeNull()
-    expect(celula(/^25 de dezembro de 2026: não contado, feriado nacional/)).toHaveAttribute(
-      'data-faixa',
-      'sim',
-    )
+    const natal = celula(/^25 de dezembro de 2026: não contado, feriado nacional/)
+    expect(natal).toHaveTextContent('fer.')
+    expect(natal).toHaveAttribute('data-faixa', 'sim')
   })
 
   it('numera os dias contados do início ao vencimento e destaca o vencimento', () => {

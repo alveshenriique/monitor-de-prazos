@@ -34,8 +34,11 @@ function descreverDia(dia: DiaDoPrazo): string {
   }
 }
 
-/** A marca discreta dentro do dia. Dias de um período não repetem o motivo, que fica na faixa. */
-function marcaDoDia(dia: DiaDoPrazo, noPeriodo: boolean): string {
+/**
+ * A marca discreta dentro do dia. Dias de um período não repetem o motivo da faixa, mas um feriado dentro do
+ * recesso mostra que foi contado como feriado.
+ */
+function marcaDoDia(dia: DiaDoPrazo, periodo: PeriodoNaoContado | undefined): string {
   switch (dia.tipo) {
     case 'disponibilizacao':
       return 'DJe'
@@ -44,7 +47,7 @@ function marcaDoDia(dia: DiaDoPrazo, noPeriodo: boolean): string {
     case 'contado':
       return dia.vencimento ? 'vence' : ''
     case 'desconsiderado':
-      return noPeriodo ? '' : descreverMotivo(dia.motivo).abreviacao
+      return periodo?.motivo === dia.motivo ? '' : descreverMotivo(dia.motivo).abreviacao
   }
 }
 
@@ -75,7 +78,7 @@ function Celula({ celula, faixa }: PropsDaCelula) {
     )
   }
   const rotulo = `${dataPorExtenso(celula.data)}: ${descreverDia(dia)}`
-  const marca = marcaDoDia(dia, faixa !== undefined)
+  const marca = marcaDoDia(dia, faixa?.periodo)
   const vencimento = dia.tipo === 'contado' && dia.vencimento
   return (
     <td

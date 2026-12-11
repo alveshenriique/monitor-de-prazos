@@ -149,6 +149,14 @@
   border-bottom-right-radius: var(--raio);
 }
 
+/* Na faixa, a marca de outro motivo vai para o alto, longe do rótulo do período. */
+.mes td[data-faixa] .marca {
+  top: 0.3125rem;
+  right: 0.375rem;
+  bottom: auto;
+  left: auto;
+}
+
 .rotuloDaFaixa {
   position: absolute;
   bottom: 0.3125rem;
