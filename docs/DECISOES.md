@@ -531,6 +531,7 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 
 ### Estilo do painel
 
+- **Atualização:** substituído pela direção sóbria da fase 6b, descrita em Redesign do painel. As capturas anteriores ficam em `docs/img/antes`.
 - **Decisão:** CSS Modules com aninhamento nativo de CSS e variáveis em `estilos/global.css`, sem biblioteca de componentes. O conceito visual é uma agenda de controladoria: papel frio, tinta azul-marinho, azul de caneta para o que é interativo e ao vivo, marca-texto amarelo para o prazo que acabou de chegar e cores de carimbo para a urgência, sempre acompanhadas do texto. A fonte é a Archivo variável, com larguras condensadas nos números, servida pelo pacote `@fontsource-variable/archivo`. O calendário do detalhe é a peça de destaque: dias contados numerados em azul e dias desconsiderados hachurados, com o motivo escrito em cada dia e a contagem na legenda. As animações respeitam `prefers-reduced-motion`.
 - **Alternativa descartada:** Tailwind ou uma biblioteca de componentes como MUI.
 - **Motivo:** o painel é uma tela só, e CSS Modules não pedem dependência nem etapa de build além do Vite. Uma biblioteca de componentes traria peso e uma cara genérica, e o calendário precisaria ser feito à mão de qualquer jeito. A fonte vem por pacote, e não do Google Fonts, para o painel não depender de um serviço externo e funcionar sem internet; ela é a única dependência de estilo. A skill frontend-design guiou o conceito, e o CLAUDE.md prevaleceu nos pontos de texto e acessibilidade.
@@ -588,3 +589,54 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Decisão:** o `web/Dockerfile` faz o build com Node 24 e serve o resultado com nginx 1.30, na porta 3000 do Compose. Os endereços das APIs entram como argumentos de build, porque o Vite os grava no código. O `index.html` vai sem cache e os arquivos com hash no nome ficam em cache por um ano. As origens padrão do CORS dos dois serviços passam a ser `http://localhost:3000` e `http://localhost:5173`.
 - **Alternativa descartada:** servir o build pelo `vite preview` ou por um dos serviços Spring.
 - **Motivo:** o `vite preview` não é feito para produção, e servir o painel por um serviço Spring misturaria o front com um serviço que tem outro dono. O nginx é pequeno e serve arquivos estáticos sem configuração extra.
+
+## Fase 6b: Redesign do painel
+
+### Direção visual sóbria
+
+- **Decisão:** o painel segue uma direção de ferramenta profissional: fundo em cinza frio, superfícies brancas, muito espaço em branco e uma única cor de destaque, azul escuro `#1e3a8a`, para o que é interativo, para o indicador ao vivo e para os dias contados. A cor de urgência só aparece onde pede atenção: vermelho para vencido e vence hoje, laranja para crítico e âmbar para atenção. O prazo normal fica em cinza. Todos os pares de texto e fundo foram conferidos com contraste mínimo AA. Os textos e as funcionalidades não mudaram, e as APIs também não.
+- **Alternativa descartada:** manter o conceito de agenda de controladoria da fase 6, com cinco cores de carimbo e hachura por motivo.
+- **Motivo:** cinco cores competiam entre si e a hachura deixava o calendário carregado. Com cor só no que é urgente, o olho vai direto para o que precisa de ação. A skill frontend-design foi usada no processo, e a direção pedida para esta fase prevaleceu sobre ela.
+
+### IBM Plex Sans e IBM Plex Mono
+
+- **Decisão:** IBM Plex Sans, na versão variável, para o texto, e IBM Plex Mono para números de processo e datas, com algarismos de largura fixa. As duas vêm dos pacotes `@fontsource-variable/ibm-plex-sans` e `@fontsource/ibm-plex-mono`, que substituem o pacote da Archivo.
+- **Alternativa descartada:** a Archivo condensada da fase 6, ou só as fontes do sistema.
+- **Motivo:** a Plex é sóbria e tem uma versão mono da mesma família, o que mantém números de processo e datas alinhados na lista sem destoar do resto. A Archivo condensada, com o espaçamento apertado, juntava as palavras do título. As fontes continuam empacotadas, sem depender de serviço externo.
+
+### Resumo e lista
+
+- **Decisão:** o resumo é uma faixa compacta de cinco indicadores. Vencidos, vencem hoje e críticos têm rótulo em destaque e número colorido quando há prazos; com zero, o número fica cinza. Atenção e normais ficam discretos. No celular, as três urgências que pedem ação ficam na primeira linha e as discretas na segunda. O filtro ativo aparece ao lado da busca, com um botão para limpar. Na lista, as colunas têm a largura do conteúdo, a sobra fica antes da seta e o container tem no máximo 64rem. Vencido e vence hoje ganham uma barra lateral vermelha e um fundo levemente tingido. No celular, a lista vira cartões.
+- **Alternativa descartada:** colunas proporcionais em toda a largura, ou cartões de resumo do mesmo peso.
+- **Motivo:** colunas proporcionais abriam um vão entre o processo e a publicação. Dar o mesmo peso às cinco contagens diluía as que pedem ação.
+
+### Calendário com faixas para períodos
+
+- **Decisão:** os dias contados têm fundo na cor de destaque e o número de ordem da contagem; o vencimento tem fundo cheio e um anel. Os dias que não contam ficam em cinza claro, sem hachura, com o motivo no tooltip, no texto para leitor de tela e, quando estão isolados, numa abreviação discreta. Três ou mais dias seguidos fora da contagem com algum motivo além do fim de semana formam um período, mostrado como uma faixa contínua com um rótulo só por mês, como Recesso forense, 20/12 a 20/01. O motivo do período é o que mais aparece nele, sem contar os fins de semana. No recesso, o rótulo traz o período legal, de 20 de dezembro a 20 de janeiro, pela mesma regra do `CalendarioForense` do prazos-service, espelhada em `dominio/recesso.ts`; a faixa desenhada pode começar depois, quando o início do recesso cai num fim de semana ou no dia da publicação. Nos outros motivos, o rótulo usa o primeiro e o último dia da faixa. Um feriado dentro da faixa mostra a abreviação fer., porque conta como feriado e não como recesso. As semanas sem nenhum dia do prazo não aparecem.
+- **Alternativa descartada:** repetir o motivo em cada célula, como na fase 6, ou recolher as semanas inteiras do recesso numa linha só.
+- **Motivo:** no recesso, o mesmo rótulo repetido trinta vezes escondia o que importa, que são os poucos dias contados. A faixa diz a mesma coisa uma vez. Recolher semanas deixaria de ser um calendário e esconderia os dias do Natal e do Ano Novo dentro do período. As semanas fora do prazo só ocupavam altura.
+
+### Frase que resume o prazo
+
+- **Decisão:** acima do calendário, uma frase gerada a partir dos dias do prazo, como 5 dias úteis contados entre 21/01 e 27/01. Da disponibilização ao vencimento, 34 dias não contaram: 20 de recesso, 12 de fim de semana e 2 feriados. A contagem inclui todos os dias desconsiderados que o prazos-service informou, os feriados nacionais e forenses entram juntos e os motivos vão do maior para o menor. Quando uma faixa tem dias de outro motivo, a frase explica, como em Dentro do recesso, Natal e Confraternização Universal contam como feriados e 8 dias como fim de semana, para a soma bater com a faixa vista no calendário.
+- **Alternativa descartada:** uma legenda com a contagem de cada motivo, como na fase 6.
+- **Motivo:** a frase explica o cálculo em linguagem corrente, que é o que o advogado precisa conferir. A legenda passa a explicar só os tipos de dia.
+
+### Título do erro do formulário
+
+- **Decisão:** qualquer erro do prazos-service no formulário tem o título Não foi possível registrar a publicação. O detalhe e as mensagens junto de cada campo continuam vindo do Problem Details; sem conexão, o título segue sendo Sem conexão com o prazos-service.
+- **Alternativa descartada:** mostrar o título do Problem Details, como Regra de negócio violada.
+- **Motivo:** o título do Problem Details é escrito para quem integra a API, não para quem usa o painel. O título fixo diz o que aconteceu, e o detalhe e os campos dizem o que corrigir.
+
+### Urgência no fuso de São Paulo
+
+- **Decisão:** confirmado que o dia de hoje vem de `Intl.DateTimeFormat` com o fuso de `VITE_FUSO_HORARIO`, `America/Sao_Paulo` por padrão, e que as contas de datas usam meia-noite UTC. Novos testes trocam o fuso da máquina para Tóquio, UTC e Honolulu e confirmam que às 22h30 de São Paulo ainda é o mesmo dia; uma versão que ignora o fuso configurado falha nesses testes. Uma variável de ambiente vazia passa a valer como ausente.
+- **Alternativa descartada:** usar o relógio local do navegador.
+- **Motivo:** um navegador em outro fuso viraria o dia na hora errada e mostraria vence hoje para um prazo de amanhã, ou o contrário. Com a variável vazia, o `Intl` recusaria o fuso e o painel não abriria.
+
+### Revisão por capturas
+
+- **Decisão:** o redesign passou por três rodadas de capturas com Playwright em notebook, 1366 por 768, e celular, 390 por 844, criticadas contra a direção pedida. As principais correções: colunas da lista com vão no meio, semanas vazias no calendário, a palavra vence colada na ordem no celular, dias contados pouco distintos dos que não contam e o erro do número do processo separado do campo pelo botão no celular.
+- **Alternativa descartada:** validar só com os testes de componente.
+- **Motivo:** os testes garantem comportamento e acessibilidade, mas não mostram espaço desperdiçado, sobreposição ou falta de hierarquia.
+

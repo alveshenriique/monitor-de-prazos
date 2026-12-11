@@ -1,145 +1,206 @@
 import { useMemo } from 'react'
 import type { Prazo } from '../api/tipos'
 import {
-  contarMotivos,
   descreverMotivo,
   montarDiasDoPrazo,
   montarMeses,
+  montarPeriodos,
+  rotuloDoPeriodo,
   type CelulaDoCalendario,
   type DiaDoPrazo,
+  type PeriodoNaoContado,
 } from '../dominio/calendario'
 import { CABECALHO_DA_SEMANA, dataPorExtenso } from '../dominio/datas'
 import estilos from './CalendarioDoPrazo.module.css'
 
 const NOMES_DOS_DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 
-function classeDoMotivo(motivo: string): string {
-  switch (motivo) {
-    case 'FIM_DE_SEMANA':
-      return 'fimDeSemana'
-    case 'FERIADO_NACIONAL':
-    case 'FERIADO_FORENSE':
-      return 'feriado'
-    case 'RECESSO':
-      return 'recesso'
-    case 'SUSPENSAO_DE_PRAZO':
-      return 'suspensao'
-    case 'EXPEDIENTE_ALTERADO':
-      return 'expediente'
-    default:
-      return 'outro'
-  }
-}
+/** Trechos menores que isso não têm espaço para o rótulo da faixa. */
+const CELULAS_PARA_O_ROTULO = 3
 
-/** O texto curto dentro da célula e a descrição completa lida pelo leitor de tela. */
-function descreverDia(dia: DiaDoPrazo): { marca: string; descricao: string } {
+/** A descrição completa lida pelo leitor de tela e mostrada no tooltip. */
+function descreverDia(dia: DiaDoPrazo): string {
   switch (dia.tipo) {
     case 'disponibilizacao':
-      return { marca: 'DJe', descricao: 'disponibilização no DJe' }
+      return 'disponibilização no DJe'
     case 'publicacao':
-      return { marca: 'Publicação', descricao: 'publicação, fora da contagem' }
+      return 'publicação, fora da contagem'
     case 'contado': {
-      const marca = dia.vencimento ? 'Vence' : dia.inicio ? 'Início' : ''
       const papel = dia.vencimento ? ', vencimento' : dia.inicio ? ', início da contagem' : ''
-      return { marca, descricao: `dia ${dia.ordem} do prazo${papel}` }
+      return `dia ${dia.ordem} do prazo${papel}`
     }
-    case 'desconsiderado': {
-      const motivo = descreverMotivo(dia.motivo)
-      return {
-        marca: motivo.rotulo || dia.descricao,
-        descricao: `não contado, ${motivo.nome.toLowerCase()}: ${dia.descricao}`,
-      }
-    }
+    case 'desconsiderado':
+      return `não contado, ${descreverMotivo(dia.motivo).nome.toLowerCase()}: ${dia.descricao}`
   }
 }
 
-function Celula({ celula }: { celula: CelulaDoCalendario | null }) {
+/**
+ * A marca discreta dentro do dia. Dias de um período não repetem o motivo da faixa, mas um feriado dentro do
+ * recesso mostra que foi contado como feriado.
+ */
+function marcaDoDia(dia: DiaDoPrazo, periodo: PeriodoNaoContado | undefined): string {
+  switch (dia.tipo) {
+    case 'disponibilizacao':
+      return 'DJe'
+    case 'publicacao':
+      return 'publ.'
+    case 'contado':
+      return dia.vencimento ? 'vence' : ''
+    case 'desconsiderado':
+      return periodo?.motivo === dia.motivo ? '' : descreverMotivo(dia.motivo).abreviacao
+  }
+}
+
+interface Faixa {
+  periodo: PeriodoNaoContado
+  /** Posição do dia no trecho da faixa dentro da semana, para arredondar as pontas. */
+  inicio: boolean
+  fim: boolean
+  /** O rótulo aparece uma vez por mês, no primeiro trecho com espaço para ele. */
+  rotulo: string | null
+}
+
+interface PropsDaCelula {
+  celula: CelulaDoCalendario | null
+  faixa: Faixa | undefined
+}
+
+function Celula({ celula, faixa }: PropsDaCelula) {
   if (!celula) return <td className={estilos.vazia} />
   const dia = celula.doPrazo
   if (!dia) {
     return (
       <td className={estilos.foraDoPrazo}>
-        <span className={estilos.numeroDoDia}>{celula.dia}</span>
+        <span className={estilos.caixa}>
+          <span className={estilos.numeroDoDia}>{celula.dia}</span>
+        </span>
       </td>
     )
   }
-  const { marca, descricao } = descreverDia(dia)
-  const tipo = dia.tipo === 'desconsiderado' ? classeDoMotivo(dia.motivo) : dia.tipo
-  const rotulo = `${dataPorExtenso(celula.data)}: ${descricao}`
+  const rotulo = `${dataPorExtenso(celula.data)}: ${descreverDia(dia)}`
+  const marca = marcaDoDia(dia, faixa?.periodo)
+  const vencimento = dia.tipo === 'contado' && dia.vencimento
   return (
     <td
       className={estilos.dia}
-      data-tipo={tipo}
-      data-vencimento={(dia.tipo === 'contado' && dia.vencimento) || undefined}
+      data-tipo={dia.tipo}
+      data-vencimento={vencimento || undefined}
+      data-faixa={faixa ? 'sim' : undefined}
+      data-inicio-da-faixa={faixa?.inicio || undefined}
+      data-fim-da-faixa={faixa?.fim || undefined}
       title={rotulo}
     >
       <span className="visualmente-oculto">{rotulo}</span>
-      <span aria-hidden="true" className={estilos.numeroDoDia}>
-        {celula.dia}
+      <span className={estilos.caixa} aria-hidden="true">
+        <span className={estilos.numeroDoDia}>{celula.dia}</span>
+        {dia.tipo === 'contado' && <span className={estilos.ordem}>{dia.ordem}</span>}
+        {marca && <span className={estilos.marca}>{marca}</span>}
+        {faixa?.rotulo && <span className={estilos.rotuloDaFaixa}>{faixa.rotulo}</span>}
       </span>
-      {dia.tipo === 'contado' && (
-        <span aria-hidden="true" className={estilos.ordem}>
-          {dia.ordem}
-        </span>
-      )}
-      {marca && (
-        <span aria-hidden="true" className={estilos.marca}>
-          {marca}
-        </span>
-      )}
     </td>
   )
 }
 
+/** Para cada dia de um período, a posição no trecho da semana e se o trecho leva o rótulo do mês. */
+function montarFaixas(
+  semanas: readonly (readonly (CelulaDoCalendario | null)[])[],
+  periodoDoDia: ReadonlyMap<string, PeriodoNaoContado>,
+): Map<string, Faixa> {
+  const faixas = new Map<string, Faixa>()
+  const rotulados = new Set<PeriodoNaoContado>()
+  for (const semana of semanas) {
+    let i = 0
+    while (i < semana.length) {
+      const periodo = periodoDoDia.get(semana[i]?.data ?? '')
+      if (!periodo) {
+        i++
+        continue
+      }
+      let fim = i
+      while (fim + 1 < semana.length && periodoDoDia.get(semana[fim + 1]?.data ?? '') === periodo) {
+        fim++
+      }
+      const comRotulo = !rotulados.has(periodo) && fim - i + 1 >= CELULAS_PARA_O_ROTULO
+      if (comRotulo) rotulados.add(periodo)
+      for (let j = i; j <= fim; j++) {
+        const data = semana[j]?.data
+        if (data) {
+          faixas.set(data, {
+            periodo,
+            inicio: j === i,
+            fim: j === fim,
+            rotulo: comRotulo && j === i ? rotuloDoPeriodo(periodo) : null,
+          })
+        }
+      }
+      i = fim + 1
+    }
+  }
+  return faixas
+}
+
 /**
- * Os meses que o prazo atravessa, com cada dia da disponibilização ao vencimento marcado: os dias contados
- * numerados e os desconsiderados riscados, com o motivo.
+ * Os meses que o prazo atravessa. Os dias contados aparecem na cor de destaque com a ordem da contagem, e os
+ * que não contam ficam em cinza claro. Um período seguido fora da contagem, como o recesso, vira uma faixa
+ * com um rótulo só.
  */
 export function CalendarioDoPrazo({ prazo }: { prazo: Prazo }) {
   const dias = useMemo(() => montarDiasDoPrazo(prazo), [prazo])
   const meses = useMemo(() => montarMeses(dias), [dias])
-  const motivos = useMemo(() => contarMotivos(dias), [dias])
-  const contados = dias.filter((dia) => dia.tipo === 'contado').length
+  const periodoDoDia = useMemo(() => {
+    const mapa = new Map<string, PeriodoNaoContado>()
+    for (const periodo of montarPeriodos(dias)) {
+      for (const dia of dias) {
+        if (dia.data >= periodo.inicio && dia.data <= periodo.fim) mapa.set(dia.data, periodo)
+      }
+    }
+    return mapa
+  }, [dias])
 
   return (
     <div className={estilos.calendario}>
       <div className={estilos.meses}>
-        {meses.map((mes) => (
-          <table key={mes.chave} className={estilos.mes}>
-            <caption>{mes.titulo}</caption>
-            <thead>
-              <tr>
-                {CABECALHO_DA_SEMANA.map((dia, i) => (
-                  <th key={dia} scope="col" abbr={NOMES_DOS_DIAS[i]}>
-                    {dia}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {mes.semanas.map((semana, i) => (
-                <tr key={i}>
-                  {semana.map((celula, j) => (
-                    <Celula key={celula?.data ?? `vazia-${j}`} celula={celula} />
+        {meses.map((mes) => {
+          // Semanas sem nenhum dia do prazo só ocupariam espaço; o calendário mostra as que importam.
+          const semanas = mes.semanas.filter((semana) =>
+            semana.some((celula) => celula?.doPrazo != null),
+          )
+          const faixas = montarFaixas(semanas, periodoDoDia)
+          return (
+            <table key={mes.chave} className={estilos.mes}>
+              <caption>{mes.titulo}</caption>
+              <thead>
+                <tr>
+                  {CABECALHO_DA_SEMANA.map((dia, i) => (
+                    <th key={dia} scope="col" abbr={NOMES_DOS_DIAS[i]}>
+                      {dia}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        ))}
+              </thead>
+              <tbody>
+                {semanas.map((semana, i) => (
+                  <tr key={i}>
+                    {semana.map((celula, j) => (
+                      <Celula
+                        key={celula?.data ?? `vazia-${j}`}
+                        celula={celula}
+                        faixa={celula ? faixas.get(celula.data) : undefined}
+                      />
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
+        })}
       </div>
-      <dl className={estilos.legenda} aria-label="Legenda do calendário">
-        <div data-tipo="contado">
-          <dt>Dias contados</dt>
-          <dd className="numeros">{contados}</dd>
-        </div>
-        {motivos.map((motivo) => (
-          <div key={motivo.motivo} data-tipo={classeDoMotivo(motivo.motivo)}>
-            <dt>{motivo.nome}</dt>
-            <dd className="numeros">{motivo.quantidade}</dd>
-          </div>
-        ))}
-      </dl>
+      <ul className={estilos.legenda} aria-label="Legenda do calendário">
+        <li data-tipo="contado">Dia contado, com a ordem</li>
+        <li data-tipo="vencimento">Vencimento</li>
+        <li data-tipo="desconsiderado">Não conta</li>
+        <li data-tipo="marco">Disponibilização e publicação</li>
+      </ul>
     </div>
   )
 }

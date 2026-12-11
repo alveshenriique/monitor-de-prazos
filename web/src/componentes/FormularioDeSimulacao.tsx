@@ -78,17 +78,17 @@ export function FormularioDeSimulacao({ hoje }: { hoje: DataIso }) {
 
       {erros.geral && (
         <div className={estilos.erroGeral} role="alert">
-          <p className={estilos.tituloDoErro}>{erros.geral.titulo}</p>
+          <p className={estilos.tituloDoAviso}>{erros.geral.titulo}</p>
           <p>{erros.geral.detalhe}</p>
         </div>
       )}
 
       {registrado && (
         <div className={estilos.sucesso} role="status">
-          <p className={estilos.tituloDoErro}>Publicação registrada</p>
+          <p className={estilos.tituloDoAviso}>Publicação registrada</p>
           <p>
-            O prazo do processo <span className="numeros">{registrado.numeroProcesso}</span> vence
-            em <span className="numeros">{formatarData(registrado.vencimento)}</span>.
+            O prazo do processo <span className="mono">{registrado.numeroProcesso}</span> vence em{' '}
+            <span className="mono">{formatarData(registrado.vencimento)}</span>.
           </p>
         </div>
       )}
@@ -98,6 +98,7 @@ export function FormularioDeSimulacao({ hoje }: { hoje: DataIso }) {
         <div className={estilos.comBotao}>
           <input
             id={`${id}-numero`}
+            className="mono"
             name="numeroProcesso"
             inputMode="numeric"
             autoComplete="off"
@@ -117,12 +118,12 @@ export function FormularioDeSimulacao({ hoje }: { hoje: DataIso }) {
           >
             Gerar número válido
           </button>
+          {erros.campos.numeroProcesso && (
+            <p id={idDoErro('numeroProcesso')} className={estilos.erroDoCampo}>
+              {erros.campos.numeroProcesso}
+            </p>
+          )}
         </div>
-        {erros.campos.numeroProcesso && (
-          <p id={idDoErro('numeroProcesso')} className={estilos.erroDoCampo}>
-            {erros.campos.numeroProcesso}
-          </p>
-        )}
       </div>
 
       <div className={estilos.linha}>

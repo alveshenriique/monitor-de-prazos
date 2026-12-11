@@ -85,24 +85,26 @@ export function ListaDePrazos({
       <h2 id="titulo-da-lista" className="visualmente-oculto">
         Prazos em ordem de vencimento
       </h2>
-      <div className={estilos.cabecalho} aria-hidden="true">
-        <span>Vencimento</span>
-        <span>Urgência</span>
-        <span>Processo</span>
-        <span>Publicação</span>
-        <span>Prazo</span>
+      <div className={estilos.tabela}>
+        <div className={estilos.cabecalho} aria-hidden="true">
+          <span>Vencimento</span>
+          <span>Urgência</span>
+          <span>Processo</span>
+          <span>Publicação</span>
+          <span>Prazo</span>
+        </div>
+        <ol className={estilos.lista} aria-labelledby="titulo-da-lista">
+          {pagina.itens.map((prazo) => (
+            <LinhaDePrazo
+              key={prazo.prazoId}
+              prazo={prazo}
+              hoje={hoje}
+              novo={recentes.has(prazo.prazoId)}
+              aoAbrir={aoAbrir}
+            />
+          ))}
+        </ol>
       </div>
-      <ol className={estilos.lista} aria-labelledby="titulo-da-lista">
-        {pagina.itens.map((prazo) => (
-          <LinhaDePrazo
-            key={prazo.prazoId}
-            prazo={prazo}
-            hoje={hoje}
-            novo={recentes.has(prazo.prazoId)}
-            aoAbrir={aoAbrir}
-          />
-        ))}
-      </ol>
       {pagina.totalPaginas > 1 && (
         <nav className={estilos.paginacao} aria-label="Páginas da lista">
           <button
@@ -116,7 +118,7 @@ export function ListaDePrazos({
             Anterior
           </button>
           <span className="numeros">
-            Página {pagina.pagina + 1} de {pagina.totalPaginas}
+            Página {pagina.pagina + 1} de {pagina.totalPaginas}, {pagina.totalItens} prazos
           </span>
           <button
             type="button"

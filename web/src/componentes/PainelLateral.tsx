@@ -4,6 +4,8 @@ import estilos from './PainelLateral.module.css'
 
 interface Props {
   titulo: string
+  /** O detalhe usa a largura toda; o formulário, uma coluna mais estreita. */
+  largura?: 'larga' | 'estreita'
   aoFechar: () => void
   children: ReactNode
 }
@@ -12,7 +14,7 @@ interface Props {
  * Painel que desliza da direita, em tela cheia no celular. Fecha com Esc, com o botão ou clicando fora, e
  * devolve o foco a quem o abriu.
  */
-export function PainelLateral({ titulo, aoFechar, children }: Props) {
+export function PainelLateral({ titulo, largura = 'larga', aoFechar, children }: Props) {
   const idDoTitulo = useId()
   const painel = useRef<HTMLDivElement>(null)
 
@@ -37,6 +39,7 @@ export function PainelLateral({ titulo, aoFechar, children }: Props) {
       <div
         ref={painel}
         className={estilos.painel}
+        data-largura={largura}
         role="dialog"
         aria-modal="true"
         aria-labelledby={idDoTitulo}

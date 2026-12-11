@@ -1,49 +1,139 @@
 .filtros {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem 1.5rem;
   margin-bottom: 0.75rem;
 }
 
 .busca {
-  display: grid;
-  gap: 0.25rem;
+  position: relative;
   width: min(100%, 22rem);
 }
 
-.busca label {
-  font-size: var(--t-1);
-  font-weight: 600;
+.lupa,
+.limpar svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.lupa {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  width: 1rem;
+  height: 1rem;
+  color: var(--texto-3);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .busca input {
-  min-height: 2.5rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--linha-forte);
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0 0.75rem 0 2.25rem;
+  border: 1px solid var(--borda-forte);
   border-radius: var(--raio);
-  background: var(--folha);
-  font-variant-numeric: tabular-nums;
+  background: var(--superficie);
+  font-size: var(--t-2);
+}
+
+.busca input::placeholder {
+  font-family: var(--fonte);
+  color: var(--texto-3);
+  opacity: 1;
+}
+
+.busca input:hover {
+  border-color: var(--texto-3);
 }
 
 .busca input:focus-visible {
-  border-color: var(--caneta);
+  border-color: var(--destaque);
+  border-radius: var(--raio);
 }
 
 .situacao {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 2rem;
-  font-size: var(--t-1);
-  color: var(--tinta-suave);
-}
-
-.situacao:empty {
-  min-height: 0;
+  gap: 0.75rem;
+  font-size: var(--t-2);
+  color: var(--texto-3);
 }
 
 .atualizando {
-  font-size: var(--t-0);
+  font-size: var(--t-1);
+}
+
+.filtroAtivo {
+  --cor-ponto: var(--cinza-ponto);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  min-height: 2rem;
+  padding: 0 0.25rem 0 0.75rem;
+  border: 1px solid var(--destaque-borda);
+  border-radius: 999px;
+  background: var(--destaque-suave);
+  font-weight: 500;
+  color: var(--destaque);
+}
+
+.filtroAtivo[data-urgencia='VENCIDO'],
+.filtroAtivo[data-urgencia='VENCE_HOJE'] {
+  --cor-ponto: var(--vermelho);
+}
+
+.filtroAtivo[data-urgencia='CRITICO'] {
+  --cor-ponto: var(--laranja);
+}
+
+.filtroAtivo[data-urgencia='ATENCAO'] {
+  --cor-ponto: var(--ambar-ponto);
+}
+
+.ponto {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--cor-ponto);
+}
+
+.limpar {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--destaque);
+
+  & svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+}
+
+.limpar:hover {
+  background: var(--destaque-borda);
+}
+
+.limpar:focus-visible {
+  border-radius: 50%;
+}
+
+@media (width < 44rem) {
+  .busca {
+    width: 100%;
+  }
+
+  .situacao:empty {
+    display: none;
+  }
 }
