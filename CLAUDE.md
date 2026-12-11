@@ -99,6 +99,9 @@ Endereços no host com o `.env.example` padrão:
 - Swagger UI do prazos-service: `http://localhost:8081/swagger-ui.html`
 - Saúde e métricas da outbox: `http://localhost:8081/actuator/health` e `http://localhost:8081/actuator/metrics/prazos.outbox.pendentes`
 - notificacao-service: `http://localhost:8082/actuator/health`
+- Swagger UI do notificacao-service: `http://localhost:8082/swagger-ui.html`
+- Prazos monitorados: `http://localhost:8082/api/prazos-monitorados`
+- Prazos novos em tempo real, com `curl -N`: `http://localhost:8082/api/stream/prazos`
 - Kafka UI: `http://localhost:8080`
 - Kafka: `localhost:9094`
 - Postgres: `localhost:5433`
@@ -110,7 +113,7 @@ scripts/simular-publicacoes.sh 10
 scripts/simular-publicacoes.sh --reenviar
 ```
 
-Exemplos de todas as rotas da API estão em `http/prazos.http`, para a extensão REST Client do VS Code.
+Exemplos de todas as rotas das APIs estão em `http/prazos.http` e `http/notificacao.http`, para a extensão REST Client do VS Code.
 
 Inspeção do ambiente:
 

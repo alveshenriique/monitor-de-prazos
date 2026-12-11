@@ -1,0 +1,37 @@
+# Requisições do notificacao-service para a extensão REST Client do VS Code.
+# Suba o ambiente antes, conforme o CLAUDE.md. A documentação OpenAPI fica em {{baseUrl}}/swagger-ui.html.
+# Os prazos chegam pelo tópico prazos.calculados: registre uma publicação com o http/prazos.http
+# ou rode scripts/simular-publicacoes.sh.
+
+@baseUrl = http://localhost:8082
+
+### Lista os prazos monitorados em ordem de vencimento, com a urgência de hoje.
+# A primeira página é a zero e o tamanho vai de 1 a 100.
+GET {{baseUrl}}/api/prazos-monitorados?pagina=0&tamanho=20
+
+### Só os prazos que vencem em até 2 dias corridos.
+# Urgências: VENCIDO, VENCE_HOJE, CRITICO, ATENCAO e NORMAL.
+GET {{baseUrl}}/api/prazos-monitorados?urgencia=CRITICO
+
+### Só os prazos já vencidos.
+GET {{baseUrl}}/api/prazos-monitorados?urgencia=VENCIDO
+
+### Erro 400: urgência desconhecida.
+GET {{baseUrl}}/api/prazos-monitorados?urgencia=URGENTE
+
+### Erro 400: tamanho de página acima do limite.
+GET {{baseUrl}}/api/prazos-monitorados?tamanho=101
+
+### Recebe os prazos novos em tempo real por Server-Sent Events.
+# O REST Client mostra a resposta só quando a conexão fecha, depois de 30 minutos. Para acompanhar ao vivo:
+# curl -N http://localhost:8082/api/stream/prazos
+GET {{baseUrl}}/api/stream/prazos
+Accept: text/event-stream
+
+### Preflight de CORS vindo do painel em desenvolvimento. Responde 200 com Access-Control-Allow-Origin.
+OPTIONS {{baseUrl}}/api/prazos-monitorados
+Origin: http://localhost:5173
+Access-Control-Request-Method: GET
+
+### Saúde do serviço.
+GET {{baseUrl}}/actuator/health
