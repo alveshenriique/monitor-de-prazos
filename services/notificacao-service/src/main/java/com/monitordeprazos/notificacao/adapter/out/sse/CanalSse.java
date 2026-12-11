@@ -64,10 +64,6 @@ class CanalSse {
         }
     }
 
-    int conexoesAbertas() {
-        return conexoes.size();
-    }
-
     @PreDestroy
     void encerrar() {
         for (SseEmitter emitter : conexoes) {
