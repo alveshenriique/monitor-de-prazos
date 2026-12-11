@@ -1,68 +1,65 @@
-.lista {
-  border: 1px solid var(--linha);
-  border-radius: 0 0 var(--raio) var(--raio);
-  background: var(--folha);
+/*
+ * As colunas têm a largura do conteúdo, e a sobra fica só na última, antes da seta, para não abrir um vão no
+ * meio da linha. O cabeçalho e as linhas herdam a mesma grade.
+ */
+.tabela {
+  --colunas: 10rem 8rem 15rem 6.5rem minmax(6.5rem, 1fr) 1rem;
+
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  background: var(--superficie);
   overflow: hidden;
 }
 
 .cabecalho {
   display: grid;
-  grid-template-columns: 5.5rem 11rem minmax(14rem, 1fr) 11rem 7rem;
-  gap: 1rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--linha);
-  border-bottom: 0;
-  border-radius: var(--raio) var(--raio) 0 0;
-  background: color-mix(in srgb, var(--linha) 35%, var(--folha));
-  font-size: var(--t-0);
-  font-weight: 600;
-  color: var(--tinta-suave);
+  grid-template-columns: var(--colunas);
+  gap: 1.5rem;
+  padding: 0.625rem 1.25rem;
+  border-bottom: 1px solid var(--borda);
+  font-size: var(--t-1);
+  font-weight: 500;
+  color: var(--texto-3);
 }
 
 .estado {
   display: grid;
   justify-items: start;
-  gap: 0.5rem;
-  padding: 2rem 1.5rem;
-  border: 1px dashed var(--linha-forte);
-  border-radius: var(--raio);
-  background: var(--folha);
+  gap: 0.375rem;
+  padding: 2.5rem 1.5rem;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  background: var(--superficie);
 }
 
 .estado h2 {
   font-size: var(--t-3);
-  font-stretch: 85%;
-  font-weight: 700;
 }
 
 .estado p {
   max-width: 60ch;
-  color: var(--tinta-suave);
+  color: var(--texto-2);
 }
 
 .estado button {
-  margin-top: 0.5rem;
-}
-
-.erro {
-  border-style: solid;
-  border-color: color-mix(in srgb, var(--urg-vencido) 40%, transparent);
+  margin-top: 0.75rem;
 }
 
 .erro h2 {
-  color: var(--urg-vencido);
+  color: var(--vermelho);
 }
 
 .esqueleto {
   display: grid;
   gap: 0.5rem;
   width: 100%;
+  margin-bottom: 0.5rem;
 }
 
 .esqueleto li {
-  height: 2.75rem;
-  border-radius: var(--raio-pequeno);
-  background: linear-gradient(90deg, var(--papel), var(--linha), var(--papel));
+  height: 2.5rem;
+  border-radius: var(--raio);
+  background: linear-gradient(90deg, var(--superficie-2), var(--borda), var(--superficie-2));
   background-size: 200% 100%;
   animation: brilho 1.4s linear infinite;
 }
@@ -80,28 +77,33 @@
   gap: 1rem;
   margin-top: 0.75rem;
   font-size: var(--t-1);
+  color: var(--texto-2);
 }
 
-@media (width < 72rem) {
-  .cabecalho {
-    grid-template-columns: 5.5rem 10rem minmax(0, 1fr);
+@media (width < 60rem) {
+  .tabela {
+    --colunas: 10rem 8rem minmax(15rem, 1fr) 1rem;
   }
 
-  .cabecalho span:nth-child(n + 4) {
+  .cabecalho > :nth-child(n + 4) {
     display: none;
   }
 }
 
-@media (width < 40rem) {
+/* No celular a lista vira cartões, sem cabeçalho. */
+@media (width < 44rem) {
+  .tabela {
+    border: 0;
+    background: none;
+    overflow: visible;
+  }
+
   .cabecalho {
     display: none;
   }
 
   .lista {
-    border-radius: var(--raio);
-  }
-
-  .paginacao {
-    justify-content: space-between;
+    display: grid;
+    gap: 0.5rem;
   }
 }
