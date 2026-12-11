@@ -3,6 +3,7 @@ package com.monitordeprazos.prazos.adapter.in.kafka;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.monitordeprazos.prazos.application.port.in.Canal;
 import com.monitordeprazos.prazos.application.port.in.RegistrarPublicacaoCommand;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,7 @@ class PublicacaoRecebidaParserTest {
                 """.formatted(EVENT_ID));
 
         assertThat(comando).isEqualTo(new RegistrarPublicacaoCommand(
-                "0001234-03.2026.8.26.0100", LocalDate.of(2026, 3, 9), 15, EVENT_ID));
+                Canal.KAFKA, EVENT_ID, "0001234-03.2026.8.26.0100", LocalDate.of(2026, 3, 9), 15));
     }
 
     @Test

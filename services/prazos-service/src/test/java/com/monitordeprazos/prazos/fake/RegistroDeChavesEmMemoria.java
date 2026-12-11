@@ -1,5 +1,7 @@
 package com.monitordeprazos.prazos.fake;
 
+import com.monitordeprazos.prazos.application.port.in.Canal;
+import com.monitordeprazos.prazos.application.port.out.ChaveRegistrada;
 import com.monitordeprazos.prazos.application.port.out.RegistroDeChaves;
 import java.util.Map;
 import java.util.Optional;
@@ -8,19 +10,22 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class RegistroDeChavesEmMemoria implements RegistroDeChaves {
 
-    private final Map<String, UUID> chaves = new ConcurrentHashMap<>();
+    public record Chave(Canal canal, String chave) {
+    }
+
+    private final Map<Chave, ChaveRegistrada> chaves = new ConcurrentHashMap<>();
     private Runnable antesDeReservar = () -> {
     };
 
     @Override
-    public Optional<UUID> prazoDaChave(String chave) {
-        return Optional.ofNullable(chaves.get(chave));
+    public Optional<ChaveRegistrada> buscar(Canal canal, String chave) {
+        return Optional.ofNullable(chaves.get(new Chave(canal, chave)));
     }
 
     @Override
-    public boolean reservar(String chave, UUID prazoId) {
+    public boolean reservar(Canal canal, String chave, String hashDoConteudo, UUID prazoId) {
         antesDeReservar.run();
-        return chaves.putIfAbsent(chave, prazoId) == null;
+        return chaves.putIfAbsent(new Chave(canal, chave), new ChaveRegistrada(prazoId, hashDoConteudo)) == null;
     }
 
     /**
@@ -35,7 +40,7 @@ public class RegistroDeChavesEmMemoria implements RegistroDeChaves {
         };
     }
 
-    public Map<String, UUID> todas() {
+    public Map<Chave, ChaveRegistrada> todas() {
         return Map.copyOf(chaves);
     }
 

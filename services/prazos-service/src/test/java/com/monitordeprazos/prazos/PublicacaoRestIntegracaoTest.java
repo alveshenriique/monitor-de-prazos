@@ -2,6 +2,8 @@ package com.monitordeprazos.prazos;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.monitordeprazos.prazos.application.port.in.Canal;
+import com.monitordeprazos.prazos.application.port.in.RegistrarPublicacaoCommand;
 import com.monitordeprazos.prazos.domain.model.CalendarioForense;
 import com.monitordeprazos.prazos.domain.model.NumeroProcesso;
 import com.monitordeprazos.prazos.domain.model.Prazo;
@@ -59,7 +61,11 @@ class PublicacaoRestIntegracaoTest extends TesteDeIntegracao {
         assertThat(primeiro.getHeaders().getLocation()).hasToString("/api/prazos/" + id);
 
         assertThat(contar("select count(*) from prazos where numero_processo = ?", processo)).isEqualTo(1);
-        assertThat(contar("select count(*) from chaves_idempotencia where chave = ?", chave)).isEqualTo(1);
+        assertThat(jdbc.sql("select canal, hash_conteudo from chaves_idempotencia where chave = ?").param(chave)
+                .query().singleRow())
+                .containsEntry("canal", "API")
+                .containsEntry("hash_conteudo", new RegistrarPublicacaoCommand(Canal.API, chave, processo,
+                        LocalDate.parse("2026-03-09"), 15).hashDoConteudo());
         assertThat(contar("select count(*) from outbox where chave_particao = ?", processo)).isEqualTo(1);
 
         Map<String, Object> outbox = jdbc.sql("""
@@ -154,6 +160,24 @@ class PublicacaoRestIntegracaoTest extends TesteDeIntegracao {
         assertThat(consulta.getBody()).isEqualTo(criado.getBody());
         List<Map<String, Object>> itens = (List<Map<String, Object>>) pagina.getBody().get("itens");
         assertThat(itens).extracting(item -> (String) item.get("vencimento")).isSorted();
+    }
+
+    @Test
+    void chaveReutilizadaComOutroConteudoResponde422SemGravarNada() {
+        String processo = NumerosCnj.novo();
+        String chave = UUID.randomUUID().toString();
+        ResponseEntity<Map> primeiro = postar(chave, processo, "2026-03-09", 15);
+
+        ResponseEntity<Map> reuso = postar(chave, processo, "2026-03-10", 15);
+
+        assertThat(primeiro.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(reuso.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(reuso.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(reuso.getBody())
+                .containsEntry("type", "urn:monitor-de-prazos:problema:chave-de-idempotencia-reutilizada");
+        assertThat(contar("select count(*) from prazos where numero_processo = ?", processo)).isEqualTo(1);
+        assertThat(contar("select count(*) from chaves_idempotencia where chave = ?", chave)).isEqualTo(1);
+        assertThat(contar("select count(*) from outbox where chave_particao = ?", processo)).isEqualTo(1);
     }
 
     @Test
