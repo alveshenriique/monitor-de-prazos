@@ -32,7 +32,7 @@ class PrazosServiceApplicationTests extends TesteDeIntegracao {
         var info = flyway.info();
 
         assertThat(info.current()).isNotNull();
-        assertThat(info.current().getVersion().getVersion()).isEqualTo("3");
+        assertThat(info.current().getVersion().getVersion()).isEqualTo("4");
         assertThat(info.pending()).isEmpty();
     }
 

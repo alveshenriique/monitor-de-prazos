@@ -20,6 +20,8 @@ public class TestcontainersConfiguration {
     static final int PARTICOES = 3;
     public static final String TOPICO_PUBLICACOES = "publicacoes.recebidas";
     public static final String TOPICO_PUBLICACOES_DLT = "publicacoes.recebidas.dlt";
+    public static final String TOPICO_PRAZOS_CALCULADOS = "prazos.calculados";
+    public static final String TOPICO_PRAZOS_CALCULADOS_DLT = "prazos.calculados.dlt";
 
     @Bean
     @ServiceConnection
@@ -41,5 +43,15 @@ public class TestcontainersConfiguration {
     @Bean
     NewTopic topicoPublicacoesDlt() {
         return new NewTopic(TOPICO_PUBLICACOES_DLT, PARTICOES, (short) 1);
+    }
+
+    @Bean
+    NewTopic topicoPrazosCalculados() {
+        return new NewTopic(TOPICO_PRAZOS_CALCULADOS, PARTICOES, (short) 1);
+    }
+
+    @Bean
+    NewTopic topicoPrazosCalculadosDlt() {
+        return new NewTopic(TOPICO_PRAZOS_CALCULADOS_DLT, PARTICOES, (short) 1);
     }
 }

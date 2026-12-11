@@ -69,7 +69,7 @@ class PublicacaoRestIntegracaoTest extends TesteDeIntegracao {
         assertThat(contar("select count(*) from outbox where chave_particao = ?", processo)).isEqualTo(1);
 
         Map<String, Object> outbox = jdbc.sql("""
-                select tipo_agregado, id_agregado, tipo_evento, versao_evento, publicado_em, tentativas,
+                select tipo_agregado, id_agregado, tipo_evento, versao_evento,
                        payload ->> 'prazoId' as prazo_id, payload ->> 'vencimento' as vencimento
                 from outbox where chave_particao = ?
                 """).param(processo).query().singleRow();
@@ -78,8 +78,6 @@ class PublicacaoRestIntegracaoTest extends TesteDeIntegracao {
                 .containsEntry("id_agregado", id)
                 .containsEntry("tipo_evento", "PrazoCalculado")
                 .containsEntry("versao_evento", 1)
-                .containsEntry("publicado_em", null)
-                .containsEntry("tentativas", 0)
                 .containsEntry("prazo_id", id)
                 .containsEntry("vencimento", primeiro.getBody().get("vencimento"));
     }
