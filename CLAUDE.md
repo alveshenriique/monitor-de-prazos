@@ -15,6 +15,7 @@ Este arquivo e `docs/PLANEJAMENTO.md` prevalecem sobre qualquer skill em `.claud
 ## Forma de trabalho
 
 - Trabalhe uma fase por vez, numa branch `feat/fase-N-nome`.
+- No início de cada fase, antes de criar a branch nova: git checkout main, git pull, git fetch --prune e apague as branches locais já mescladas na main com git branch -d. Se alguma branch local tiver commits que não estão na main, não apague e avise no resumo. Só então crie a branch da fase a partir da main atualizada.
 - Execute você mesmo build, testes e validações. Não peça ao usuário para rodar comandos de validação.
 - Ao terminar a fase, pare e entregue um resumo: o que foi feito, como foi validado e decisões tomadas.
 - Ao final de cada fase, depois de `mvn verify` verde nos dois serviços, faça push da branch da fase com `git push -u origin <branch>`.
@@ -98,6 +99,9 @@ Endereços no host com o `.env.example` padrão:
 - Swagger UI do prazos-service: `http://localhost:8081/swagger-ui.html`
 - Saúde e métricas da outbox: `http://localhost:8081/actuator/health` e `http://localhost:8081/actuator/metrics/prazos.outbox.pendentes`
 - notificacao-service: `http://localhost:8082/actuator/health`
+- Swagger UI do notificacao-service: `http://localhost:8082/swagger-ui.html`
+- Prazos monitorados: `http://localhost:8082/api/prazos-monitorados`
+- Prazos novos em tempo real, com `curl -N`: `http://localhost:8082/api/stream/prazos`
 - Kafka UI: `http://localhost:8080`
 - Kafka: `localhost:9094`
 - Postgres: `localhost:5433`
@@ -109,7 +113,7 @@ scripts/simular-publicacoes.sh 10
 scripts/simular-publicacoes.sh --reenviar
 ```
 
-Exemplos de todas as rotas da API estão em `http/prazos.http`, para a extensão REST Client do VS Code.
+Exemplos de todas as rotas das APIs estão em `http/prazos.http` e `http/notificacao.http`, para a extensão REST Client do VS Code.
 
 Inspeção do ambiente:
 

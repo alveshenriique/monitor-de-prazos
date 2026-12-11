@@ -22,7 +22,8 @@ import org.springframework.context.annotation.Import;
         "prazos.outbox.relay.espera-confirmacao=5s",
         "prazos.outbox.relay.limite-de-tentativas=5",
         "prazos.outbox.relay.backoff.inicial=200ms",
-        "prazos.outbox.relay.backoff.maximo=1s"
+        "prazos.outbox.relay.backoff.maximo=1s",
+        "prazos.cors.origens-permitidas=http://localhost:5173, http://localhost:4173"
 })
 public abstract class TesteDeIntegracao {
 }

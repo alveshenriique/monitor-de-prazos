@@ -69,7 +69,7 @@ Uma mudança que remove ou altera o significado de um campo do payload exige nov
 | Chave | número do processo |
 | Versão | 1 |
 | Produtor | prazos-service, pela outbox |
-| Consumidor | notificacao-service, a partir da fase 5 |
+| Consumidor | notificacao-service, grupo `notificacao-service` |
 | DLT | `prazos.calculados.dlt` |
 
 O evento é emitido quando um prazo novo é calculado e registrado. Ele é gravado na tabela `outbox` na mesma transação do prazo e publicado no Kafka pelo relay da outbox, descrito no fim deste documento.
@@ -177,3 +177,79 @@ WHERE id = '<id do evento>';
 | health indicator `outbox` | `/actuator/health` | `DOWN` quando a pendente mais antiga passa de `prazos.outbox.saude.idade-maxima` |
 
 O indicador `outbox` entra no estado geral de `/actuator/health`, mas fica fora do grupo `readiness`: com o Kafka fora do ar a API continua aceitando publicações.
+
+## Consumo do PrazoCalculado no notificacao-service
+
+O notificacao-service consome `prazos.calculados` no grupo `notificacao-service` e passa a monitorar cada prazo recebido.
+
+### Leitura
+
+- Os campos do envelope e do payload são lidos pelo nome. Campos a mais são ignorados.
+- São usados `prazoId`, `numeroProcesso`, `dataPublicacao`, `inicioContagem`, `vencimento`, `diasUteis` e `diasDesconsiderados`. A `dataDisponibilizacao` não é guardada.
+- O `motivo` de cada dia desconsiderado é guardado como texto, sem conferir a lista de valores. O número do processo só tem o formato CNJ conferido.
+
+### Idempotência
+
+- O `eventId` é registrado na tabela `eventos_processados` na mesma transação que grava o prazo em `prazos_monitorados`.
+- Um `eventId` já registrado é descartado sem erro, sem gravar nada e sem notificação. Isso cobre as cópias da entrega pelo menos uma vez e o reprocessamento depois de uma falha no consumidor.
+- Um evento com outro `eventId` e um `prazoId` já monitorado fica registrado como processado, mas não altera o prazo nem gera notificação.
+
+### Erros
+
+| Situação | Tratamento |
+|---|---|
+| Mensagem vazia, JSON inválido, campo obrigatório ausente ou com tipo errado | direto para `prazos.calculados.dlt` |
+| `eventType` diferente de `PrazoCalculado` ou `eventVersion` diferente de 1 | direto para `prazos.calculados.dlt` |
+| Payload que viola as regras do prazo monitorado, como vencimento antes do início da contagem | direto para `prazos.calculados.dlt` |
+| Qualquer outra falha, como o banco fora do ar | novas tentativas com backoff exponencial e, esgotadas, `prazos.calculados.dlt` |
+
+- As tentativas e o backoff ficam em `notificacao.kafka.consumidor.retry` no `application.yml`.
+- Na DLT a mensagem mantém chave e valor originais, com os cabeçalhos `kafka_dlt-*` de origem e da exceção.
+- O offset só é confirmado depois do processamento ou do envio para a DLT.
+
+## Evento SSE prazo-monitorado
+
+O notificacao-service envia cada prazo que passa a ser monitorado aos clientes conectados em `GET /api/stream/prazos`, no formato `text/event-stream`. Este evento não passa pelo Kafka.
+
+| Campo SSE | Valor |
+|---|---|
+| `id` | `eventId` do PrazoCalculado que originou o prazo |
+| `event` | `prazo-monitorado` |
+| `data` | prazo em JSON, com os mesmos campos de um item de `GET /api/prazos-monitorados` |
+
+### Corpo
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `prazoId` | texto, UUID | Identificador do prazo no prazos-service. |
+| `numeroProcesso` | texto | Número CNJ do processo. |
+| `dataPublicacao` | data | Primeiro dia com expediente seguinte à disponibilização. |
+| `inicioContagem` | data | Primeiro dia contado do prazo. |
+| `vencimento` | data | Último dia do prazo. |
+| `diasUteis` | inteiro | Prazo em dias úteis. |
+| `diasDesconsiderados` | lista | Os mesmos dias do PrazoCalculado, com `data`, `motivo` e `descricao`. |
+| `urgencia` | texto | Um de `VENCIDO`, `VENCE_HOJE`, `CRITICO`, `ATENCAO` e `NORMAL`, calculado no momento do envio. |
+| `diasCorridosAteVencimento` | inteiro | Dias corridos de hoje até o vencimento, negativo se já venceu. |
+
+A urgência conta dias corridos no fuso de `FUSO_HORARIO`: `CRITICO` vai até 2 dias e `ATENCAO` até 5 dias.
+
+### Exemplo
+
+```text
+retry:3000
+:conectado
+
+:heartbeat
+
+id:0b7e4d2c-9a1f-4c3e-8d6b-5f2a1e0c9b8a
+event:prazo-monitorado
+data: {"prazoId":"8bdd13de-304f-4526-a5f0-f3027b6aa90a","numeroProcesso":"0001234-03.2026.8.26.0100","dataPublicacao":"2026-04-07","inicioContagem":"2026-04-10","vencimento":"2026-04-16","diasUteis":5,"diasDesconsiderados":[{"data":"2026-04-08","motivo":"SUSPENSAO_DE_PRAZO","descricao":"Portaria 12/2026 do TJSP"}],"urgencia":"CRITICO","diasCorridosAteVencimento":2}
+```
+
+### Garantias
+
+- O evento só é enviado depois do commit da transação que gravou o prazo. Uma transação desfeita não envia nada.
+- Cada `eventId` gera no máximo um evento SSE, porque as cópias repetidas são descartadas antes da gravação.
+- Comentários `heartbeat` chegam a cada 15 segundos. O servidor encerra a conexão depois de 30 minutos e sugere reconectar em 3 segundos.
+- Eventos perdidos durante uma desconexão não são reenviados. Ao reconectar, o cliente busca a lista em `GET /api/prazos-monitorados`.
+- As conexões ficam na memória da instância. Com mais de uma instância, cada cliente receberia só parte dos eventos; o limite está em `docs/DECISOES.md`.

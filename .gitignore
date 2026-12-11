@@ -21,7 +21,9 @@ pnpm-debug.log*
 *.iml
 *.iws
 *.ipr
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .classpath
 .project
 .settings/

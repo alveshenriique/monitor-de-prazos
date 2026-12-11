@@ -13,6 +13,40 @@ spring:
     locations: classpath:db/migration
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+    consumer:
+      group-id: notificacao-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      # Usado só pela DLT.
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+    listener:
+      ack-mode: record
+
+notificacao:
+  # Fuso em que o dia muda para o cálculo da urgência.
+  fuso-horario: ${FUSO_HORARIO:America/Sao_Paulo}
+  kafka:
+    topico-prazos-calculados: prazos.calculados
+    consumidor:
+      retry:
+        tentativas: ${KAFKA_RETRY_TENTATIVAS:4}
+        intervalo-inicial: ${KAFKA_RETRY_INTERVALO_INICIAL:1s}
+        multiplicador: 2.0
+        intervalo-maximo: ${KAFKA_RETRY_INTERVALO_MAXIMO:10s}
+  sse:
+    duracao-maxima-da-conexao: ${SSE_DURACAO_MAXIMA_DA_CONEXAO:30m}
+    intervalo-do-heartbeat: ${SSE_INTERVALO_DO_HEARTBEAT:15s}
+    espera-para-reconectar: ${SSE_ESPERA_PARA_RECONECTAR:3s}
+  cors:
+    # Origens separadas por vírgula. Vazio desliga o CORS.
+    origens-permitidas: ${CORS_ORIGENS_PERMITIDAS:}
 
 server:
   port: ${SERVER_PORT:8080}

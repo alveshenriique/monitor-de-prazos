@@ -57,6 +57,9 @@ prazos:
       reter-por: ${OUTBOX_LIMPEZA_RETER_POR:7d}
     saude:
       idade-maxima: ${OUTBOX_IDADE_MAXIMA_PENDENTE:1m}
+  cors:
+    # Origens separadas por vírgula. Vazio desliga o CORS.
+    origens-permitidas: ${CORS_ORIGENS_PERMITIDAS:}
   kafka:
     topico-publicacoes: publicacoes.recebidas
     consumidor:
