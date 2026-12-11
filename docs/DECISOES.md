@@ -398,3 +398,98 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Decisão:** o teste de indisponibilidade pausa o contêiner do Kafka pelo cliente Docker do Testcontainers. O teste de concorrência cria uma segunda instância do relay e chama as duas em paralelo, junto com o relay agendado. A falha definitiva usa um payload maior que o `max.request.size` do produtor. O health indicator é testado com uma instância de limite curto.
 - **Alternativa descartada:** derrubar o contêiner, simular o produtor com um fake ou mudar o limite de idade do contexto compartilhado.
 - **Motivo:** pausar mantém a porta e o endereço do broker, e o produtor reconecta sozinho ao retomar. O payload grande gera uma falha real do produtor, sem mock. Uma instância separada do indicador evita deixar o health geral instável para os outros testes.
+
+## Fase 5: Notificação
+
+### Configuração do VS Code versionada
+
+- **Decisão:** o repositório versiona `.vscode/settings.json`, que manda a extensão Java importar os projetos Maven e atualizar a configuração do build sozinha, e `.vscode/extensions.json`, que recomenda o pacote Java e o REST Client. O `.gitignore` ignora o resto da pasta `.vscode`.
+- **Alternativa descartada:** um arquivo de workspace com as duas pastas de serviço, ou deixar a pasta `.vscode` toda fora do Git.
+- **Motivo:** o ícone de erro na pasta `services` vinha do servidor de linguagem Java, não do código. O log da extensão mostrou que um checkout de uma versão antiga da main, em que os `pom.xml` ainda não existiam, fez o servidor perder os projetos Maven e manter diagnósticos antigos de `CalculadoraDePrazoInvariantesTest`, que compila no Maven. Com a atualização automática, o servidor reimporta os projetos quando os `pom.xml` voltam. O estado já corrompido some com o comando `Java: Clean Java Language Server Workspace`. O arquivo de workspace exigiria abrir o projeto de outro jeito.
+
+### Urgência em dias corridos
+
+- **Decisão:** a urgência conta os dias corridos entre hoje e o vencimento: `VENCIDO` com o vencimento no passado, `VENCE_HOJE` no dia, `CRITICO` até 2 dias, `ATENCAO` até 5 dias e `NORMAL` acima disso.
+- **Alternativa descartada:** contar dias úteis pelo calendário forense.
+- **Motivo:** o calendário forense, com feriados, recesso e suspensões cadastradas, pertence ao prazos-service, e este serviço não tem acesso a ele. A urgência é só uma indicação visual para ordenar a atenção no painel, e o vencimento exibido continua sendo o calculado em dias úteis pelo prazos-service. Um prazo pode parecer mais urgente do que é perto de um fim de semana, o que é o erro menos grave.
+
+### Urgência calculada na leitura
+
+- **Decisão:** a urgência não é gravada. Cada leitura calcula a urgência a partir do vencimento e do dia de hoje. O filtro por urgência vira uma faixa de vencimentos, e a filtragem e a paginação acontecem no banco com o índice de `vencimento`.
+- **Alternativa descartada:** gravar a urgência e atualizá-la com uma tarefa diária, ou filtrar em memória.
+- **Motivo:** a urgência muda à meia-noite para todos os prazos ao mesmo tempo, e uma coluna gravada ficaria errada até a tarefa rodar. Cada urgência corresponde a um intervalo contínuo de vencimentos, e um teste confere que as faixas cobrem cada dia uma única vez e batem com o cálculo da urgência. A consulta usa um único dia de hoje para a faixa e para os itens, mesmo perto da meia-noite.
+
+### Relógio no fuso dos prazos
+
+- **Decisão:** o `Clock` do notificacao-service usa o fuso de `FUSO_HORARIO`, com padrão `America/Sao_Paulo`, e a `CalculadoraDeUrgencia` recebe esse relógio.
+- **Alternativa descartada:** o relógio em UTC, como no prazos-service.
+- **Motivo:** a urgência depende de qual é o dia de hoje para quem acompanha o prazo. Em UTC o dia viraria às 21h de Brasília, e um prazo que vence hoje apareceria como vencido à noite. Os testes usam um relógio parado para não depender do dia da execução.
+
+### Idempotência pelo eventId
+
+- **Decisão:** o caso de uso registra o `eventId` na tabela `eventos_processados` e grava o prazo monitorado na mesma transação. O registro é um `INSERT ... ON CONFLICT DO NOTHING`; sem linha inserida, o evento é descartado sem erro e sem notificação.
+- **Alternativa descartada:** consultar o `eventId` antes de inserir, ou depender só da chave primária de `prazos_monitorados`.
+- **Motivo:** as duas origens de duplicata da fase 4, o serviço que cai entre a confirmação do broker e o commit e a tentativa expirada que o broker grava mesmo assim, repetem o mesmo `eventId`. Um reprocessamento depois de falha no próprio consumidor também. Com o registro e o prazo na mesma transação, uma falha desfaz os dois, e a nova tentativa processa o evento do zero. Se duas transações tentam o mesmo `eventId` ao mesmo tempo, o Postgres faz a segunda esperar o desfecho da primeira, sem erro de chave duplicada.
+
+### Mesmo prazo em outro evento
+
+- **Decisão:** se um evento com outro `eventId` traz um `prazoId` já monitorado, o prazo gravado não muda, o evento fica registrado como processado, nada é enviado pelo SSE e um log de aviso é registrado.
+- **Alternativa descartada:** sobrescrever o prazo ou enviar o evento para a DLT.
+- **Motivo:** o prazos-service emite um único PrazoCalculado por prazo, então esse caso indica um problema no produtor, não uma correção. Manter o primeiro registro é previsível, e a DLT travaria só para guardar um evento sem informação nova.
+
+### Leitura tolerante do PrazoCalculado
+
+- **Decisão:** o parser lê os campos pelo nome e ignora campos a mais no envelope e no payload. O `motivo` de cada dia desconsiderado fica como texto, sem enum, e o número do processo só tem o formato CNJ conferido. A `dataDisponibilizacao` não é guardada.
+- **Alternativa descartada:** um enum de motivos e a validação completa do número CNJ, copiados do prazos-service.
+- **Motivo:** o payload vem de uma coluna `jsonb`, que não preserva a ordem das chaves, e um campo novo e opcional não muda a versão do contrato. Um motivo novo no prazos-service não deve mandar eventos válidos para a DLT. O dígito verificador já foi conferido pelo dono do número. A urgência e o painel usam a publicação, o início da contagem e o vencimento.
+
+### Envio pelo SSE depois do commit
+
+- **Decisão:** o caso de uso chama a porta `NotificadorEmTempoReal` dentro da transação. O adaptador SSE registra uma `TransactionSynchronization` e só envia no `afterCommit`. Sem transação ativa, o adaptador lança exceção.
+- **Alternativa descartada:** enviar direto do caso de uso, ou publicar um evento do Spring e tratá-lo com `@TransactionalEventListener`.
+- **Motivo:** enviar antes do commit anunciaria um prazo que uma falha posterior desfaz, e a nova tentativa enviaria de novo. O evento do Spring exigiria que a camada application usasse o `ApplicationEventPublisher`, proibido pela regra de arquitetura. A exceção sem transação evita que um erro de configuração perca a garantia em silêncio. O teste de integração que troca o envio depois do commit por um envio imediato falha.
+
+### Adaptador SSE num pacote só
+
+- **Decisão:** o registro de conexões, o envio, o heartbeat e a rota `GET /api/stream/prazos` ficam juntos em `adapter.out.sse`.
+- **Alternativa descartada:** a rota em `adapter.in.web` e o envio em `adapter.out.sse`.
+- **Motivo:** a rota e o envio compartilham o registro de conexões abertas. Separados, um adaptador dependeria do outro, o que a regra do ArchUnit proíbe. O CORS de `/api/**`, configurado em `adapter.in.web`, vale também para a rota do SSE.
+
+### Estratégia do SSE
+
+- **Decisão:**
+  - Cada prazo novo vira um evento `prazo-monitorado`, com o `eventId` do PrazoCalculado no campo `id` e o prazo com a urgência de hoje no campo `data`, com os mesmos campos de um item da listagem.
+  - A conexão começa com um comentário `conectado` e o campo `retry` de 3 segundos.
+  - Um comentário `heartbeat` a cada 15 segundos mantém a conexão viva através de proxies.
+  - O servidor encerra a conexão depois de 30 minutos, e o cliente reconecta.
+  - Ao reconectar, o cliente busca a lista em `GET /api/prazos-monitorados`. O servidor não reenvia eventos perdidos pelo `Last-Event-ID`.
+  - Uma conexão que falha no envio é descartada.
+- **Alternativa descartada:** guardar os eventos recentes para reenviar a partir do `Last-Event-ID`, ou WebSocket.
+- **Motivo:** a lista paginada já é a fonte da verdade e cobre qualquer intervalo de desconexão, enquanto um histórico em memória teria tamanho limitado e se perderia num reinício. O SSE só precisa de um sentido, funciona sobre HTTP comum e reconecta sozinho no navegador.
+- **Limites:**
+  - as conexões ficam na memória de cada instância, e o evento chega só aos clientes conectados à instância que consumiu a mensagem;
+  - com mais de uma instância no mesmo grupo de consumidores, cada cliente veria só parte dos prazos novos;
+  - escalar exigiria que cada instância recebesse todos os eventos, com um grupo de consumidores por instância ou um canal como o `LISTEN/NOTIFY` do Postgres;
+  - o projeto roda com uma instância;
+  - o envio acontece na thread do consumidor Kafka, então um cliente lento pode atrasar o consumo; com o volume do projeto isso não aparece.
+
+### CORS por variável de ambiente
+
+- **Decisão:** os dois serviços liberam `/api/**` para as origens de `CORS_ORIGENS_PERMITIDAS`, separadas por vírgula, com os métodos `GET` e `POST`, qualquer cabeçalho pedido e o cabeçalho `Location` exposto. Vazio desliga o CORS. O `.env.example` traz `http://localhost:5173`, o servidor de desenvolvimento do painel da fase 6.
+- **Alternativa descartada:** `@CrossOrigin` em cada controller, ou liberar qualquer origem.
+- **Motivo:** a lista de origens muda por ambiente e não deve exigir novo build. Uma configuração global cobre as rotas novas sem esquecimento, e liberar qualquer origem abriria a API para qualquer site. O `Location` exposto permite ao painel ler o endereço do prazo criado.
+
+### ArchUnit sem pacote vazio no notificacao-service
+
+- **Decisão:** nenhuma regra do `ArquiteturaTest` do notificacao-service usa mais `allowEmptyShould`. O arquivo agora é igual ao do prazos-service, trocando só o pacote base.
+- **Alternativa descartada:** manter a tolerância registrada na fase 3.
+- **Motivo:** todas as camadas do serviço têm classes, e a tolerância só esconderia um nome de pacote errado.
+
+### Testes do notificacao-service
+
+- **Decisão:**
+  - A falha no meio da transação é simulada por um decorador do notificador SSE real, `FalhasControladas`, que agenda o envio e depois lança exceção, com o `eventId` registrado e o prazo gravado.
+  - Para saber que uma cópia repetida ou uma mensagem que falhou já foram processadas, o teste publica um evento sentinela com a mesma chave e espera o sentinela chegar ao cliente SSE.
+  - O cliente SSE dos testes usa o `HttpClient` do JDK e interpreta o formato `text/event-stream`.
+- **Alternativa descartada:** falhar antes da transação, esperar um tempo fixo ou usar um cliente SSE de biblioteca.
+- **Motivo:** a falha depois do agendamento é o único jeito de provar que o envio espera o commit. Uma falha antes da transação passaria mesmo com o envio imediato. A mesma chave leva as mensagens à mesma partição, consumida em ordem, então a chegada do sentinela prova que as anteriores terminaram, sem `Thread.sleep`. O cliente do JDK evita dependência nova.
