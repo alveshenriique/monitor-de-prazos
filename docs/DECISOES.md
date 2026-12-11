@@ -236,6 +236,7 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Decisão:** uma chave já processada devolve o prazo original mesmo que o corpo da nova requisição seja diferente.
 - **Alternativa descartada:** guardar um hash do corpo e responder com erro quando a chave se repete com outro corpo.
 - **Motivo:** o pedido da fase é devolver o prazo existente sem recalcular. A comparação do corpo fica registrada como evolução possível.
+- **Atualização:** na fase 4 a chave passou a guardar o hash do conteúdo canônico, e a chave repetida com outro conteúdo é recusada, conforme Hash do conteúdo canônico.
 
 ### Janela de busca das suspensões
 
@@ -541,6 +542,7 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Decisão:** a lista, o resumo e o detalhe são consultas do TanStack Query. Um prazo novo do SSE entra direto nas listas em cache que correspondem ao filtro, na posição do vencimento, e o resumo é buscado de novo. A cada abertura da conexão, inclusive a primeira e cada reconexão, todas as consultas de prazos monitorados são invalidadas e buscadas de novo.
 - **Alternativa descartada:** buscar a lista inteira a cada evento, ou guardar os prazos num estado próprio do React.
 - **Motivo:** inserir no cache mostra o prazo na hora e permite a animação só no item novo, sem uma requisição por evento. Buscar de novo ao abrir a conexão cobre os eventos perdidos enquanto ela estava caída, já que o SSE não reenvia nada. O TanStack Query já resolve cache, carregamento e erro, que num estado próprio teriam de ser escritos à mão.
+- **Atualização:** na fase 7 uma lista sem dados ou com busca em andamento passou a ser buscada de novo quando chega um prazo, conforme Prazo ao vivo durante a busca da lista.
 
 ### Urgência recalculada no navegador
 
@@ -640,3 +642,34 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Alternativa descartada:** validar só com os testes de componente.
 - **Motivo:** os testes garantem comportamento e acessibilidade, mas não mostram espaço desperdiçado, sobreposição ou falta de hierarquia.
 
+## Fase 7: Vitrine
+
+### Gravação das demonstrações com Playwright
+
+- **Decisão:** os GIFs do README são gravados por `scripts/gravar-demo.sh`, que recria o ambiente do Compose, roda um roteiro do Playwright em `scripts/demo/gravar.mjs` e converte o vídeo com o ffmpeg. O Playwright fica num `package.json` próprio em `scripts/demo`, com versão fixa, fora do painel e dos serviços. O roteiro desenha um cursor e legendas na própria página, para o vídeo mostrar onde se clica e o que cada etapa prova.
+- **Alternativa descartada:** gravar a tela à mão, ou pôr o Playwright nas dependências de desenvolvimento do `web`.
+- **Motivo:** uma gravação manual não se repete quando o painel muda, e o roteiro falha se algo inesperado acontece, como um prazo chegando com o Kafka fora do ar. No `web`, o Playwright entraria no `npm ci` do CI e no build da imagem sem ser usado por eles. É ferramenta de documentação, não dependência de produção.
+
+### Conversão dos GIFs com ffmpeg
+
+- **Decisão:** o ffmpeg corta o começo em branco, acelera as esperas marcadas pelo roteiro e gera o GIF a 10 quadros por segundo, 1000 px de largura e paleta de 128 cores calculada para o próprio vídeo, com `palettegen` e `paletteuse`. Se o arquivo passar de 8 MB, o script refaz com menos quadros e menos cores. Sem ffmpeg na máquina, usa a imagem `jrottenberg/ffmpeg:7.1-alpine` pelo Docker, que o ambiente já exige.
+- **Alternativa descartada:** a paleta padrão do GIF, ou o ffmpeg que acompanha o Playwright.
+- **Motivo:** a paleta padrão mancha os fundos cinza e o texto do painel. O ffmpeg do Playwright é compilado só com o codificador de vídeo que ele usa, sem `palettegen` nem saída em GIF.
+
+### Ambiente recriado a cada gravação
+
+- **Decisão:** o script apaga o ambiente com `down -v` antes de gravar e no fim. O roteiro do fluxo cria cinco prazos de exemplo pela API, com datas relativas ao dia da gravação, e a publicação simulada usa o 18 de dezembro do recesso atual ou do próximo, para o calendário mostrar o recesso forense.
+- **Alternativa descartada:** gravar sobre os dados que estiverem no ambiente.
+- **Motivo:** com o banco vazio, a lista começa sempre igual e os prazos novos aparecem na tela. O aviso de que o script apaga os dados fica no próprio script e no `scripts/README.md`.
+
+### Prazo ao vivo durante a busca da lista
+
+- **Decisão:** quando um prazo chega pelo SSE, além de entrar nas listas em cache, toda lista ainda sem dados ou com uma busca em andamento tem essa busca cancelada e é buscada de novo. É uma correção de código de produção do painel, encontrada nos quadros do GIF do fluxo: o prazo vencido criado antes de abrir a página aparecia no resumo, mas não na lista.
+- **Alternativa descartada:** guardar os prazos que chegam antes da primeira resposta e aplicá-los depois, ou buscar a lista inteira a cada evento.
+- **Motivo:** a busca em andamento pode ter lido o banco antes do commit do prazo, e a resposta dela substituía o cache sem o prazo; sem dados, o prazo nem era inserido. Como o SSE só envia depois do commit, uma busca iniciada depois do evento já encontra o prazo. O TanStack Query não cancela sozinho uma busca de consulta sem dados ao invalidar, por isso o cancelamento é explícito. Guardar os eventos repetiria a ordenação e o filtro da API no navegador, e buscar a cada evento geraria uma requisição por prazo mesmo com a lista em dia. Dois testes novos reproduzem a primeira carga e a nova busca ao reconectar, e os dois falham sem a correção.
+
+### Situação das fases no planejamento
+
+- **Decisão:** a tabela de fases do `docs/PLANEJAMENTO.md` ganhou a coluna Situação e a linha da fase 6b, e todas estão marcadas como concluídas. A estimativa passou a ser chamada de inicial.
+- **Alternativa descartada:** apagar a tabela ou mover o histórico para outro arquivo.
+- **Motivo:** o planejamento continua sendo a referência de como o projeto foi dividido, e a coluna mostra o estado final sem reescrever os critérios originais.
