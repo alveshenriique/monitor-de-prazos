@@ -37,9 +37,9 @@ GET {{baseUrl}}/api/prazos-monitorados?tamanho=101
 GET {{baseUrl}}/api/stream/prazos
 Accept: text/event-stream
 
-### Preflight de CORS vindo do painel em desenvolvimento. Responde 200 com Access-Control-Allow-Origin.
+### Preflight de CORS vindo do painel servido pelo Compose. Responde 200 com Access-Control-Allow-Origin.
 OPTIONS {{baseUrl}}/api/prazos-monitorados
-Origin: http://localhost:5173
+Origin: http://localhost:3000
 Access-Control-Request-Method: GET
 
 ### Saúde do serviço.

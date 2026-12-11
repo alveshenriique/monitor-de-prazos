@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.JsonNode;
@@ -134,13 +135,19 @@ class PrazoMonitoradoRestIntegracaoTest extends TesteDeIntegracao {
         assertThat(resposta.body()).contains(campo);
     }
 
-    @Test
-    void corsLiberaAOrigemConfigurada() throws Exception {
-        var permitida = preflight("http://localhost:5173");
-        var recusada = preflight("http://outra-origem.example");
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"http://localhost:3000", "http://localhost:5173"})
+    void corsLiberaAsOrigensConfiguradas(String origem) throws Exception {
+        var permitida = preflight(origem);
 
         assertThat(permitida.statusCode()).isEqualTo(200);
-        assertThat(permitida.headers().firstValue("Access-Control-Allow-Origin")).hasValue("http://localhost:5173");
+        assertThat(permitida.headers().firstValue("Access-Control-Allow-Origin")).hasValue(origem);
+    }
+
+    @Test
+    void corsRecusaOrigemNaoConfigurada() throws Exception {
+        var recusada = preflight("http://outra-origem.example");
+
         assertThat(recusada.statusCode()).isEqualTo(403);
         assertThat(recusada.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
     }

@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Import;
         "notificacao.kafka.consumidor.retry.intervalo-maximo=200ms",
         "notificacao.sse.intervalo-do-heartbeat=300ms",
         "notificacao.sse.fila-por-cliente=16",
-        "notificacao.cors.origens-permitidas=http://localhost:5173"
+        "notificacao.cors.origens-permitidas=http://localhost:3000, http://localhost:5173"
 })
 public abstract class TesteDeIntegracao {
 }
