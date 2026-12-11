@@ -1,0 +1,229 @@
+/*
+ * O calendário é o destaque do painel. Dias contados ficam limpos, numerados à caneta. Dias que não contam
+ * ficam riscados, como numa agenda, com um padrão e um rótulo por motivo, para não depender só da cor.
+ */
+.calendario {
+  --hachura: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--cor) 55%, transparent) 0 1.5px,
+    transparent 1.5px 6px
+  );
+}
+
+.meses {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.mes {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  table-layout: fixed;
+}
+
+.mes caption {
+  padding-bottom: 0.25rem;
+  font-size: var(--t-2);
+  font-stretch: 85%;
+  font-weight: 700;
+  text-align: left;
+}
+
+.mes caption::first-letter {
+  text-transform: uppercase;
+}
+
+.mes th {
+  padding-bottom: 0.125rem;
+  font-size: var(--t-0);
+  font-weight: 600;
+  color: var(--tinta-suave);
+  text-align: left;
+}
+
+.mes td {
+  position: relative;
+  height: 3.25rem;
+  padding: 0.25rem 0.3rem;
+  border-radius: var(--raio-pequeno);
+  vertical-align: top;
+}
+
+.vazia {
+  background: none;
+}
+
+.foraDoPrazo {
+  color: color-mix(in srgb, var(--tinta-suave) 55%, transparent);
+}
+
+.numeroDoDia {
+  display: block;
+  font-size: var(--t-1);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ordem {
+  position: absolute;
+  right: 0.3rem;
+  bottom: 0.2rem;
+  font-size: var(--t-3);
+  font-stretch: 65%;
+  font-weight: 750;
+  line-height: 1;
+  color: var(--caneta);
+  font-variant-numeric: tabular-nums;
+}
+
+.marca {
+  display: block;
+  margin-top: 0.125rem;
+  overflow: hidden;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dia {
+  --cor: var(--linha-forte);
+
+  border: 1px solid var(--linha);
+  background: var(--folha);
+}
+
+.dia[data-tipo='contado'] {
+  border-color: color-mix(in srgb, var(--caneta) 30%, var(--linha));
+  background: color-mix(in srgb, var(--caneta) 5%, var(--folha));
+}
+
+.dia[data-tipo='contado'] .marca {
+  color: var(--caneta);
+}
+
+.dia[data-vencimento] {
+  border: 2px solid var(--caneta);
+  background: var(--caneta-fundo);
+}
+
+.dia[data-tipo='disponibilizacao'],
+.dia[data-tipo='publicacao'] {
+  border-style: dashed;
+  border-color: var(--tinta-suave);
+}
+
+.dia[data-tipo='fimDeSemana'],
+.dia[data-tipo='feriado'],
+.dia[data-tipo='recesso'],
+.dia[data-tipo='suspensao'],
+.dia[data-tipo='outro'] {
+  border-color: transparent;
+  background: var(--hachura), color-mix(in srgb, var(--cor) 12%, var(--folha));
+  color: var(--tinta-suave);
+}
+
+.dia[data-tipo='fimDeSemana'] {
+  --cor: var(--motivo-fim-de-semana);
+}
+
+.dia[data-tipo='feriado'] {
+  --cor: var(--motivo-feriado);
+}
+
+.dia[data-tipo='recesso'] {
+  --cor: var(--motivo-recesso);
+}
+
+.dia[data-tipo='suspensao'] {
+  --cor: var(--motivo-suspensao);
+}
+
+.dia[data-tipo='outro'] {
+  --cor: var(--motivo-expediente);
+}
+
+.dia[data-tipo='expediente'] {
+  --cor: var(--motivo-expediente);
+
+  border: 1.5px dashed var(--cor);
+  color: var(--tinta-suave);
+}
+
+.dia:not([data-tipo='contado'], [data-tipo='disponibilizacao'], [data-tipo='publicacao']) .marca {
+  color: var(--tinta);
+}
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--linha);
+  font-size: var(--t-1);
+}
+
+.legenda > div {
+  --cor: var(--linha-forte);
+
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.legenda > div::before {
+  content: '';
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 2px;
+  background: var(--hachura), color-mix(in srgb, var(--cor) 12%, var(--folha));
+}
+
+.legenda > div[data-tipo='contado']::before {
+  border: 1px solid color-mix(in srgb, var(--caneta) 30%, var(--linha));
+  background: color-mix(in srgb, var(--caneta) 5%, var(--folha));
+}
+
+.legenda > div[data-tipo='fimDeSemana'] {
+  --cor: var(--motivo-fim-de-semana);
+}
+
+.legenda > div[data-tipo='feriado'] {
+  --cor: var(--motivo-feriado);
+}
+
+.legenda > div[data-tipo='recesso'] {
+  --cor: var(--motivo-recesso);
+}
+
+.legenda > div[data-tipo='suspensao'] {
+  --cor: var(--motivo-suspensao);
+}
+
+.legenda > div[data-tipo='expediente']::before {
+  border: 1.5px dashed var(--motivo-expediente);
+  background: none;
+}
+
+.legenda dd {
+  font-weight: 700;
+}
+
+@media (width < 30rem) {
+  .mes td {
+    height: 2.875rem;
+    padding: 0.1875rem;
+  }
+
+  .marca {
+    font-size: 0.625rem;
+  }
+
+  .ordem {
+    font-size: var(--t-2);
+  }
+}
