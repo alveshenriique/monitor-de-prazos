@@ -46,7 +46,7 @@ function descreverDia(dia: DiaDoPrazo): { marca: string; descricao: string } {
     case 'desconsiderado': {
       const motivo = descreverMotivo(dia.motivo)
       return {
-        marca: motivo.rotulo,
+        marca: motivo.rotulo || dia.descricao,
         descricao: `não contado, ${motivo.nome.toLowerCase()}: ${dia.descricao}`,
       }
     }

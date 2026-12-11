@@ -3,6 +3,15 @@
  * ficam riscados, como numa agenda, com um padrão e um rótulo por motivo, para não depender só da cor.
  */
 .calendario {
+  container-type: inline-size;
+}
+
+/*
+ * A hachura usa a cor do motivo, então é declarada no próprio dia e no item da legenda: uma variável que
+ * depende de outra é resolvida onde é declarada, e no contêiner a cor do motivo ainda não existe.
+ */
+.dia,
+.legenda > div {
   --hachura: repeating-linear-gradient(
     -45deg,
     color-mix(in srgb, var(--cor) 55%, transparent) 0 1.5px,
@@ -213,7 +222,12 @@
   font-weight: 700;
 }
 
-@media (width < 30rem) {
+/* Em telas estreitas o rótulo fica condensado, para o motivo caber inteiro no dia. */
+@container (width < 30rem) {
+  .mes {
+    border-spacing: 2px;
+  }
+
   .mes td {
     height: 2.875rem;
     padding: 0.1875rem;
@@ -221,6 +235,8 @@
 
   .marca {
     font-size: 0.625rem;
+    font-stretch: 62%;
+    letter-spacing: -0.01em;
   }
 
   .ordem {

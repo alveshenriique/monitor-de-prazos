@@ -33,6 +33,7 @@ interface DescricaoDoMotivo {
   rotulo: string
 }
 
+/** Sem rótulo próprio, o dia mostra a descrição que veio da API, como Sábado ou Domingo. */
 export const MOTIVOS: Record<string, DescricaoDoMotivo> = {
   FIM_DE_SEMANA: { nome: 'Fim de semana', rotulo: '' },
   FERIADO_NACIONAL: { nome: 'Feriado nacional', rotulo: 'Feriado' },
