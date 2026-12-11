@@ -5,7 +5,11 @@ import static com.monitordeprazos.prazos.TestcontainersConfiguration.TOPICO_PUBL
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.monitordeprazos.prazos.application.port.in.Canal;
+import com.monitordeprazos.prazos.application.port.in.RegistrarPublicacaoCommand;
+import com.monitordeprazos.prazos.application.port.in.RegistrarPublicacaoUseCase;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -42,17 +46,20 @@ class PublicacaoKafkaIntegracaoTest extends TesteDeIntegracao {
     private final ConsumerFactory<String, String> consumerFactory;
     private final JdbcClient jdbc;
     private final FalhasControladas falhas;
+    private final RegistrarPublicacaoUseCase registrarPublicacao;
 
     private Consumer<String, String> leitorDaDlt;
     private final List<ConsumerRecord<String, String>> lidosDaDlt = new CopyOnWriteArrayList<>();
 
     PublicacaoKafkaIntegracaoTest(KafkaTemplate<String, String> kafka, KafkaAdmin kafkaAdmin,
-            ConsumerFactory<String, String> consumerFactory, JdbcClient jdbc, FalhasControladas falhas) {
+            ConsumerFactory<String, String> consumerFactory, JdbcClient jdbc, FalhasControladas falhas,
+            RegistrarPublicacaoUseCase registrarPublicacao) {
         this.kafka = kafka;
         this.kafkaAdmin = kafkaAdmin;
         this.consumerFactory = consumerFactory;
         this.jdbc = jdbc;
         this.falhas = falhas;
+        this.registrarPublicacao = registrarPublicacao;
     }
 
     @BeforeEach
@@ -94,6 +101,39 @@ class PublicacaoKafkaIntegracaoTest extends TesteDeIntegracao {
         assertThat(falhas.chamadas(processo)).as("as duas mensagens foram processadas").isEqualTo(2);
         assertThat(contar("select count(*) from prazos where numero_processo = ?", processo)).isEqualTo(1);
         assertThat(contar("select count(*) from outbox where chave_particao = ?", processo)).isEqualTo(1);
+    }
+
+    @Test
+    void eventIdReutilizadoComOutroConteudoVaiParaADltSemRetry() throws Exception {
+        String processo = NumerosCnj.novo();
+        String eventId = UUID.randomUUID().toString();
+        RecordMetadata original = enviar(processo, envelope(eventId, processo, "2026-03-09", 15));
+        aguardarOffsetConfirmado(original);
+
+        RecordMetadata reuso = enviar(processo, envelope(eventId, processo, "2026-03-09", 10));
+
+        ConsumerRecord<String, String> naDlt = aguardarNaDlt(processo);
+        assertThat(naDlt.value()).contains("\"prazoEmDias\": 10");
+        assertThat(cabecalho(naDlt, KafkaHeaders.DLT_EXCEPTION_CAUSE_FQCN))
+                .hasValue("com.monitordeprazos.prazos.adapter.in.kafka.EventIdReutilizadoException");
+        aguardarOffsetConfirmado(reuso);
+        assertThat(falhas.chamadas(processo)).as("sem retry").isEqualTo(2);
+        assertThat(contar("select count(*) from prazos where numero_processo = ?", processo)).isEqualTo(1);
+    }
+
+    @Test
+    void mesmaChaveNaApiENoKafkaGeraPrazosSeparados() throws Exception {
+        String processo = NumerosCnj.novo();
+        String chave = UUID.randomUUID().toString();
+        registrarPublicacao.registrar(new RegistrarPublicacaoCommand(
+                Canal.API, chave, processo, LocalDate.parse("2026-03-09"), 15));
+
+        RecordMetadata enviado = enviar(processo, envelope(chave, processo, "2026-03-09", 15));
+
+        aguardarOffsetConfirmado(enviado);
+        assertThat(contar("select count(*) from prazos where numero_processo = ?", processo)).isEqualTo(2);
+        assertThat(jdbc.sql("select canal from chaves_idempotencia where chave = ? order by canal").param(chave)
+                .query(String.class).list()).containsExactly("API", "KAFKA");
     }
 
     @Test

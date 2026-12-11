@@ -215,6 +215,19 @@ class ControllersTest {
     }
 
     @Test
+    void idempotencyKeyReutilizadaComOutroConteudoResponde422() {
+        String chave = UUID.randomUUID().toString();
+        postarPublicacao(chave, publicacao(PROCESSO, "2026-03-09", "15"));
+
+        MvcTestResult reuso = postarPublicacao(chave, publicacao(PROCESSO, "2026-03-09", "10"));
+
+        assertProblema(reuso, HttpStatus.UNPROCESSABLE_CONTENT, "chave-de-idempotencia-reutilizada");
+        assertThat(reuso).bodyJson().hasPathSatisfying("$.detail",
+                valor -> valor.assertThat().asString().contains(chave));
+        assertThat(prazos.todos()).hasSize(1);
+    }
+
+    @Test
     void jsonMalformadoResponde400() {
         assertProblema(postarPublicacao("malformado-1", "{\"numeroProcesso\": "),
                 HttpStatus.BAD_REQUEST, "requisicao-malformada");

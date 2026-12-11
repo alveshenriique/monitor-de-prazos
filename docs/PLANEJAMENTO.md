@@ -125,9 +125,11 @@ Mensagem malformada ou com violação de regra de negócio vai direto para a DLT
 | Problema | Solução |
 |---|---|
 | Gravar no banco e falhar ao publicar no Kafka | Outbox transacional com relay por polling usando `FOR UPDATE SKIP LOCKED` |
-| Mensagem entregue mais de uma vez | Consumidor idempotente com tabela de eventos processados |
+| Mensagem entregue mais de uma vez | Consumidor idempotente com tabela de eventos processados, por canal e com hash do conteúdo |
 | Mensagem que sempre falha | Retry com backoff exponencial e envio ao dead letter topic |
 | Ordem de eventos do mesmo processo | Partição definida pela chave |
+
+O relay da outbox trava lotes de linhas pendentes com `FOR UPDATE SKIP LOCKED`, publica cada uma com a chave do processo, espera a confirmação do broker e só então marca a linha como publicada, na mesma transação. Uma falha gera nova tentativa com backoff exponencial e, esgotado o limite, a linha vira falha definitiva sem travar as demais. Um evento só sai depois que o anterior do mesmo processo foi publicado ou falhou de vez. A entrega é pelo menos uma vez, e o consumidor descarta duplicatas pelo `eventId`. Pendências e falhas aparecem em métricas e num health indicator do Actuator. Os detalhes estão em `docs/EVENTOS.md`.
 
 ## 7. Fases
 

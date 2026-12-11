@@ -320,3 +320,81 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Decisão:** nenhuma regra do `ArquiteturaTest` do prazos-service usa mais `allowEmptyShould`. No notificacao-service a tolerância continua.
 - **Alternativa descartada:** manter a tolerância até o fim do projeto.
 - **Motivo:** as camadas `application` e `adapter` do prazos-service agora têm classes, e a tolerância só esconderia um nome de pacote errado.
+
+## Fase 4: Publicação confiável
+
+### Chaves de idempotência por canal
+
+- **Decisão:** a tabela `chaves_idempotencia` ganha a coluna `canal`, com os valores `API` e `KAFKA`, e a chave primária passa a ser o par canal e chave. A migração V3 copia cada chave existente para os dois canais, apontando para o mesmo prazo.
+- **Alternativa descartada:** manter um espaço único de chaves, como na fase 3, ou atribuir as chaves antigas a um só canal.
+- **Motivo:** a API recebe chaves escolhidas pelo cliente e o Kafka recebe `eventId` do produtor; um valor igual nos dois canais não indica o mesmo pedido. Copiar as chaves antigas para os dois canais preserva o comportamento anterior: um reenvio antigo, por qualquer canal, continua devolvendo o prazo original.
+
+### Hash do conteúdo canônico
+
+- **Decisão:** cada chave guarda o SHA-256 em hexadecimal da forma canônica `numeroProcesso|dataDisponibilizacao|prazoEmDias`, com a data em ISO 8601. Chave repetida com o mesmo hash devolve o prazo original. Com hash diferente, o caso de uso devolve o resultado `ChaveReutilizada` sem gravar nada. A API responde 422 com o type `urn:monitor-de-prazos:problema:chave-de-idempotencia-reutilizada`, e o consumidor Kafka envia a mensagem direto para a DLT, sem retry.
+- **Alternativa descartada:** o hash do corpo bruto da requisição, ou uma exceção no caso de uso.
+- **Motivo:** o corpo bruto muda com espaços, ordem dos campos e formato do envelope, que não alteram o pedido; a forma canônica só considera o que define o prazo e é a mesma nos dois canais. O resultado selado obriga cada adaptador a tratar o reuso no `switch`. A migração recalcula o hash das chaves antigas em SQL a partir do prazo, e um teste confere que o valor bate com o calculado em Java.
+
+### Verificação imediata na migração V3
+
+- **Decisão:** a V3 executa `SET CONSTRAINTS ALL IMMEDIATE` depois de copiar as chaves e antes de trocar a chave primária.
+- **Alternativa descartada:** copiar as chaves numa migração separada.
+- **Motivo:** a chave estrangeira de `prazo_id` é adiada desde a fase 3, e o Postgres recusa `ALTER TABLE` com verificações pendentes na transação. O teste da migração, que grava uma chave no formato antigo antes de aplicar a V3, encontrou o problema.
+
+### Outbox no adaptador Kafka de saída
+
+- **Decisão:** a tabela `outbox` passa a pertencer a `adapter.out.kafka`. O adaptador implementa `RegistroDeEventos` gravando a linha na transação do caso de uso e contém o relay que publica as linhas no Kafka.
+- **Alternativa descartada:** manter a gravação em `adapter.out.persistence` e ler a mesma tabela em `adapter.out.kafka`, ou um caso de uso de publicação na camada application.
+- **Motivo:** a outbox é o mecanismo de entrega do adaptador Kafka, e a aplicação continua sem saber dele. Com gravação e leitura no mesmo adaptador, a tabela tem um único dono e a regra do ArchUnit que impede dependência entre adaptadores continua valendo.
+
+### Seleção do lote
+
+- **Decisão:** o relay trava as linhas com `FOR UPDATE SKIP LOCKED`, em ordem de `ocorrido_em` e da nova coluna `sequencia`, e só seleciona uma linha se não existir linha pendente anterior com a mesma chave de partição.
+- **Alternativa descartada:** selecionar todas as pendentes e confiar na ordem do lote.
+- **Motivo:** com `SKIP LOCKED`, relays concorrentes pegam linhas diferentes sem esperar uns pelos outros. A condição sobre a linha anterior impede que um relay publique o segundo evento de um processo enquanto outro relay ainda publica o primeiro, ou enquanto o primeiro espera o backoff. A coluna `sequencia` desempata eventos gravados no mesmo milissegundo.
+
+### Entrega pelo menos uma vez
+
+- **Decisão:** o relay espera a confirmação do broker e só então marca a linha como publicada, na mesma transação da leitura. A entrega é pelo menos uma vez.
+- **Alternativa descartada:** marcar a linha antes de publicar, que daria no máximo uma vez, ou transações do Kafka.
+- **Motivo:** perder um prazo é pior do que avisar duas vezes. Duplicatas são possíveis em dois casos. No primeiro, o serviço cai entre a confirmação do broker e o commit: a linha continua pendente e é publicada de novo. No segundo, a confirmação de uma tentativa expira no produtor, mas o broker grava a mensagem mesmo assim; o teste que pausa o contêiner do Kafka mostrou esse caso. As cópias têm o mesmo `eventId`, e o consumidor idempotente da fase 5 descarta as repetidas. Transações do Kafka não cobririam a escrita no Postgres.
+
+### Garantia de ordem por processo e seus limites
+
+- **Decisão:** os eventos de um mesmo processo saem na ordem de `ocorrido_em` e `sequencia`. Como a chave da mensagem é o número do processo, eles caem na mesma partição e chegam ao consumidor nessa ordem.
+- **Alternativa descartada:** garantir a ordem só dentro de um relay, contando com uma única instância.
+- **Motivo:** a condição sobre a linha anterior vale para qualquer número de relays, porque a linha travada por um relay continua pendente para os outros até o commit. Os limites são:
+  - a ordem é a de `ocorrido_em` das linhas já confirmadas no banco; dois eventos do mesmo processo gravados por transações concorrentes podem ficar visíveis fora dessa ordem;
+  - uma linha em falha definitiva libera os eventos seguintes do processo, que chegam sem o anterior;
+  - uma cópia tardia de uma tentativa expirada pode chegar depois de eventos seguintes, em casos raros; o consumidor que precisar de ordem estrita compara `occurredAt`;
+  - com mais de uma instância do relay, cada processo publica no máximo um evento por ciclo enquanto houver anterior pendente, e todas as instâncias precisam usar o mesmo número de partições; aumentar as partições do tópico muda a partição de cada chave e quebra a ordem entre eventos antigos e novos.
+
+### Envio do lote e limites de tempo do produtor
+
+- **Decisão:** o relay envia todas as linhas do lote e depois espera a confirmação de cada uma. O produtor usa `acks=all`, idempotência habilitada e limites curtos: `max.block.ms` de 5 segundos, `request.timeout.ms` de 5 segundos e `delivery.timeout.ms` de 10 segundos. A espera do relay é de 15 segundos, maior que o limite de entrega.
+- **Alternativa descartada:** publicar e confirmar uma linha por vez, ou os limites padrão do produtor, que chegam a 2 minutos.
+- **Motivo:** a transação e as linhas travadas ficam abertas enquanto o relay espera. Com o Kafka fora do ar, os limites curtos fazem o lote falhar em segundos e liberar as linhas. O mesmo produtor atende o envio para a DLT do consumidor.
+
+### Falhas, tentativas e falha definitiva
+
+- **Decisão:** toda falha de publicação soma uma tentativa e agenda a próxima com backoff exponencial, de 1 segundo dobrando até 10 minutos. Na vigésima tentativa a linha vira `FALHA`, com o erro e a causa raiz em `ultimo_erro`, e um log de erro é registrado. Os valores ficam no `application.yml`.
+- **Alternativa descartada:** não contar as falhas por broker indisponível.
+- **Motivo:** com os valores padrão, uma linha só vira falha definitiva depois de cerca de duas horas de falhas seguidas, e o health indicator fica DOWN muito antes disso. Separar indisponibilidade de erro da própria linha exigiria classificar as exceções do produtor, e uma linha que nunca desiste travaria para sempre os eventos seguintes do mesmo processo. A falha definitiva pode voltar à fila com o `UPDATE` documentado em `docs/EVENTOS.md`.
+
+### Limpeza da outbox
+
+- **Decisão:** uma tarefa agendada apaga, a cada hora, as linhas `PUBLICADO` publicadas há mais de 7 dias. Linhas pendentes e em falha ficam. O agendador tem duas threads, para a limpeza não atrasar o relay.
+- **Alternativa descartada:** apagar a linha logo depois de publicar.
+- **Motivo:** manter as linhas publicadas por alguns dias permite investigar o que saiu e quando. Um único `DELETE` basta para o volume do projeto.
+
+### Métricas e health indicator da outbox
+
+- **Decisão:** três gauges do Micrometer, com pendentes, idade da pendente mais antiga e falhas, consultam o banco a cada leitura. O health indicator `outbox` fica DOWN quando a pendente mais antiga passa de 1 minuto. Ele entra no estado geral de `/actuator/health`, mas fica fora do grupo `readiness`, que inclui só `readinessState` e `db`. O healthcheck do prazos-service no Compose passa a usar `/actuator/health/readiness`.
+- **Alternativa descartada:** valores guardados em memória pelo relay, ou o indicador dentro do grupo `readiness`.
+- **Motivo:** a consulta reflete o banco mesmo com várias instâncias e mesmo com o relay parado. Com o Kafka fora do ar a API continua aceitando publicações, então tirar o serviço do balanceamento só pioraria a situação. Linhas em falha definitiva não derrubam o indicador porque já saíram da fila; elas aparecem nos detalhes e na métrica.
+
+### Testes do relay
+
+- **Decisão:** o teste de indisponibilidade pausa o contêiner do Kafka pelo cliente Docker do Testcontainers. O teste de concorrência cria uma segunda instância do relay e chama as duas em paralelo, junto com o relay agendado. A falha definitiva usa um payload maior que o `max.request.size` do produtor. O health indicator é testado com uma instância de limite curto.
+- **Alternativa descartada:** derrubar o contêiner, simular o produtor com um fake ou mudar o limite de idade do contexto compartilhado.
+- **Motivo:** pausar mantém a porta e o endereço do broker, e o produtor reconecta sozinho ao retomar. O payload grande gera uma falha real do produtor, sem mock. Uma instância separada do indicador evita deixar o health geral instável para os outros testes.

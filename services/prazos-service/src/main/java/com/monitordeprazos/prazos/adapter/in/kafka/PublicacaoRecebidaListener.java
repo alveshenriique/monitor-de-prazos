@@ -35,6 +35,8 @@ class PublicacaoRecebidaListener {
             case ResultadoDoRegistro.Repetido(var prazo) -> log.info(
                     "Evento {} já processado; prazo {} mantido sem recálculo",
                     comando.chaveIdempotencia(), prazo.id());
+            case ResultadoDoRegistro.ChaveReutilizada(var original) ->
+                    throw new EventIdReutilizadoException(comando.chaveIdempotencia(), original.id());
         }
     }
 }

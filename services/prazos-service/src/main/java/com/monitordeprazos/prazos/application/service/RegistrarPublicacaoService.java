@@ -4,6 +4,7 @@ import com.monitordeprazos.prazos.application.port.PrazoRegistrado;
 import com.monitordeprazos.prazos.application.port.in.RegistrarPublicacaoCommand;
 import com.monitordeprazos.prazos.application.port.in.RegistrarPublicacaoUseCase;
 import com.monitordeprazos.prazos.application.port.in.ResultadoDoRegistro;
+import com.monitordeprazos.prazos.application.port.out.ChaveRegistrada;
 import com.monitordeprazos.prazos.application.port.out.PrazoCalculado;
 import com.monitordeprazos.prazos.application.port.out.PrazoRepository;
 import com.monitordeprazos.prazos.application.port.out.RegistroDeChaves;
@@ -27,8 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Registra uma publicação e calcula o seu prazo de forma idempotente.
  *
  * <p>Tudo acontece numa transação: o prazo, a chave de idempotência e o evento {@link PrazoCalculado}
- * são gravados juntos ou nenhum é gravado. A chave tem restrição de unicidade no banco; quando duas
- * requisições com a mesma chave chegam juntas, a que perde a reserva devolve o prazo da vencedora.
+ * são gravados juntos ou nenhum é gravado. A chave é única por canal no banco; quando duas requisições
+ * com a mesma chave chegam juntas, a que perde a reserva recebe o resultado da vencedora.
+ * O hash do conteúdo distingue um reenvio legítimo do reuso da chave para outro pedido.
  */
 public class RegistrarPublicacaoService implements RegistrarPublicacaoUseCase {
 
@@ -63,10 +65,10 @@ public class RegistrarPublicacaoService implements RegistrarPublicacaoUseCase {
     @Override
     @Transactional
     public ResultadoDoRegistro registrar(RegistrarPublicacaoCommand comando) {
-        String chave = comando.chaveIdempotencia();
-        Optional<PrazoRegistrado> existente = prazoDaChave(chave);
+        String hash = comando.hashDoConteudo();
+        Optional<ChaveRegistrada> existente = registroDeChaves.buscar(comando.canal(), comando.chaveIdempotencia());
         if (existente.isPresent()) {
-            return new ResultadoDoRegistro.Repetido(existente.get());
+            return resultadoDaChaveExistente(existente.get(), hash);
         }
 
         var publicacao = new Publicacao(
@@ -75,17 +77,28 @@ public class RegistrarPublicacaoService implements RegistrarPublicacaoUseCase {
         Instant agora = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
         var registrado = new PrazoRegistrado(UUID.randomUUID(), agora, prazo);
 
-        if (!registroDeChaves.reservar(chave, registrado.id())) {
-            return new ResultadoDoRegistro.Repetido(prazoDaChave(chave).orElseThrow(() -> new IllegalStateException(
-                    "A chave %s foi reservada por outra requisição, mas o prazo não foi encontrado.".formatted(chave))));
+        if (!registroDeChaves.reservar(comando.canal(), comando.chaveIdempotencia(), hash, registrado.id())) {
+            ChaveRegistrada vencedora = registroDeChaves.buscar(comando.canal(), comando.chaveIdempotencia())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "A chave %s do canal %s foi reservada por outra requisição, mas não foi encontrada."
+                                    .formatted(comando.chaveIdempotencia(), comando.canal())));
+            return resultadoDaChaveExistente(vencedora, hash);
         }
         prazoRepository.salvar(registrado);
         registroDeEventos.registrar(PrazoCalculado.de(registrado, UUID.randomUUID(), agora));
         return new ResultadoDoRegistro.Novo(registrado);
     }
 
-    private Optional<PrazoRegistrado> prazoDaChave(String chave) {
-        return registroDeChaves.prazoDaChave(chave).flatMap(prazoRepository::buscarPorId);
+    /**
+     * Chave já usada: com o mesmo conteúdo devolve o prazo original sem recalcular; com outro conteúdo
+     * indica reuso da chave, sem gravar nada.
+     */
+    private ResultadoDoRegistro resultadoDaChaveExistente(ChaveRegistrada chave, String hashDoPedido) {
+        PrazoRegistrado original = prazoRepository.buscarPorId(chave.prazoId()).orElseThrow(() ->
+                new IllegalStateException("A chave aponta para o prazo %s, que não existe.".formatted(chave.prazoId())));
+        return chave.hashDoConteudo().equals(hashDoPedido)
+                ? new ResultadoDoRegistro.Repetido(original)
+                : new ResultadoDoRegistro.ChaveReutilizada(original);
     }
 
     /**

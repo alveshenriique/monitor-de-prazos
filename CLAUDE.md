@@ -96,6 +96,7 @@ Endereços no host com o `.env.example` padrão:
 
 - prazos-service: `http://localhost:8081/actuator/health`
 - Swagger UI do prazos-service: `http://localhost:8081/swagger-ui.html`
+- Saúde e métricas da outbox: `http://localhost:8081/actuator/health` e `http://localhost:8081/actuator/metrics/prazos.outbox.pendentes`
 - notificacao-service: `http://localhost:8082/actuator/health`
 - Kafka UI: `http://localhost:8080`
 - Kafka: `localhost:9094`

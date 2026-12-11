@@ -32,7 +32,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  * <ul>
  *   <li>400: corpo ilegível, campo obrigatório ausente, parâmetro inválido ou Idempotency-Key ausente.
  *   <li>404: prazo inexistente.
- *   <li>422: violação de regra de negócio, vinda das exceções do domínio.
+ *   <li>422: violação de regra de negócio, vinda das exceções do domínio, ou Idempotency-Key já usada
+ *       com outro conteúdo.
  * </ul>
  *
  * <p>O campo {@code type} é uma URN {@code urn:monitor-de-prazos:problema:<codigo>}.
@@ -57,6 +58,13 @@ class ProblemasHttp extends ResponseEntityExceptionHandler {
     ProblemDetail chaveDeIdempotenciaInvalida(ChaveDeIdempotenciaInvalidaException excecao, HttpServletRequest request) {
         return problema(HttpStatus.BAD_REQUEST, "chave-de-idempotencia-invalida", "Chave de idempotência inválida",
                 excecao.getMessage(), request);
+    }
+
+    @ExceptionHandler(ChaveDeIdempotenciaReutilizadaException.class)
+    ProblemDetail chaveDeIdempotenciaReutilizada(
+            ChaveDeIdempotenciaReutilizadaException excecao, HttpServletRequest request) {
+        return problema(HttpStatus.UNPROCESSABLE_CONTENT, "chave-de-idempotencia-reutilizada",
+                "Chave de idempotência reutilizada", excecao.getMessage(), request);
     }
 
     @ExceptionHandler(PrazoNaoEncontradoException.class)

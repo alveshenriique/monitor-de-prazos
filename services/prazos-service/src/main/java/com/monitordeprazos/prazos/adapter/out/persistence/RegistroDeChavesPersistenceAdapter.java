@@ -1,5 +1,7 @@
 package com.monitordeprazos.prazos.adapter.out.persistence;
 
+import com.monitordeprazos.prazos.application.port.in.Canal;
+import com.monitordeprazos.prazos.application.port.out.ChaveRegistrada;
 import com.monitordeprazos.prazos.application.port.out.RegistroDeChaves;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,12 +17,12 @@ class RegistroDeChavesPersistenceAdapter implements RegistroDeChaves {
     }
 
     @Override
-    public Optional<UUID> prazoDaChave(String chave) {
-        return repository.buscarPrazoId(chave);
+    public Optional<ChaveRegistrada> buscar(Canal canal, String chave) {
+        return repository.buscar(canal.name(), chave);
     }
 
     @Override
-    public boolean reservar(String chave, UUID prazoId) {
-        return repository.reservar(chave, prazoId) == 1;
+    public boolean reservar(Canal canal, String chave, String hashDoConteudo, UUID prazoId) {
+        return repository.reservar(canal.name(), chave, hashDoConteudo, prazoId) == 1;
     }
 }

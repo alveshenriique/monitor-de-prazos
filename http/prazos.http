@@ -27,6 +27,17 @@ Idempotency-Key: {{chave}}
   "prazoEmDias": 15
 }
 
+### Erro 422: a mesma Idempotency-Key com outro conteúdo.
+POST {{baseUrl}}/api/publicacoes
+Content-Type: application/json
+Idempotency-Key: {{chave}}
+
+{
+  "numeroProcesso": "0001234-03.2026.8.26.0100",
+  "dataDisponibilizacao": "2026-03-09",
+  "prazoEmDias": 10
+}
+
 ### Consulta o prazo criado pelo id.
 GET {{baseUrl}}/api/prazos/{{registro.response.body.$.id}}
 
@@ -123,3 +134,12 @@ Content-Type: application/json
 
 ### Erro 404: prazo inexistente.
 GET {{baseUrl}}/api/prazos/00000000-0000-0000-0000-000000000000
+
+### Saúde do serviço, com o indicador da outbox.
+GET {{baseUrl}}/actuator/health
+
+### Linhas da outbox aguardando publicação.
+GET {{baseUrl}}/actuator/metrics/prazos.outbox.pendentes
+
+### Idade da linha pendente mais antiga.
+GET {{baseUrl}}/actuator/metrics/prazos.outbox.pendente.mais.antiga.idade

@@ -53,7 +53,8 @@ Uma mudança que remove ou altera o significado de um campo do payload exige nov
 
 ### Processamento
 
-- O `eventId` é a chave de idempotência. Um evento com `eventId` já processado não gera outro prazo nem outro PrazoCalculado.
+- O `eventId` é a chave de idempotência do canal Kafka, separada das chaves `Idempotency-Key` da API. Um evento com `eventId` já processado e o mesmo conteúdo não gera outro prazo nem outro PrazoCalculado.
+- O conteúdo é comparado pelo SHA-256 da forma canônica `numeroProcesso|dataDisponibilizacao|prazoEmDias`. Um `eventId` já processado com outro conteúdo vai direto para a DLT, sem nova tentativa e sem gravar nada.
 - Mensagem que não é JSON, que não segue o envelope, com `eventType` diferente de `PublicacaoRecebida`, com `eventVersion` diferente de 1 ou com payload fora do contrato vai direto para a DLT, sem nova tentativa.
 - Violação de regra de negócio, como número CNJ inválido ou prazo zero, também vai direto para a DLT.
 - Qualquer outra falha é tratada como transitória: o consumidor tenta de novo com backoff exponencial e, esgotadas as tentativas, envia a mensagem para a DLT.
@@ -71,7 +72,7 @@ Uma mudança que remove ou altera o significado de um campo do payload exige nov
 | Consumidor | notificacao-service, a partir da fase 5 |
 | DLT | `prazos.calculados.dlt` |
 
-O evento é emitido quando um prazo novo é calculado e registrado. A partir da fase 3 ele é gravado na tabela `outbox` na mesma transação do prazo. A publicação no Kafka é feita pelo relay da fase 4.
+O evento é emitido quando um prazo novo é calculado e registrado. Ele é gravado na tabela `outbox` na mesma transação do prazo e publicado no Kafka pelo relay da outbox, descrito no fim deste documento.
 
 ### Payload
 
@@ -132,4 +133,47 @@ Cada linha da tabela `outbox` guarda o payload e os dados para montar o envelope
 | `payload` | `payload` |
 | `chave_particao` | chave da mensagem no Kafka |
 | `tipo_agregado` e `id_agregado` | `Prazo` e o `prazoId`, para rastrear a origem do evento |
-| `publicado_em` e `tentativas` | controle do relay da fase 4 |
+| `status` | `PENDENTE` até a confirmação do broker, `PUBLICADO` depois dela e `FALHA` quando as tentativas se esgotam |
+| `sequencia` | ordem de inserção, que desempata eventos com o mesmo `ocorrido_em` |
+| `publicado_em` | instante da confirmação do broker |
+| `tentativas`, `proxima_tentativa_em` e `ultimo_erro` | controle das novas tentativas depois de uma falha |
+| `falhou_em` | instante em que a linha virou falha definitiva |
+
+## Relay da outbox
+
+O relay roda agendado no prazos-service e publica as linhas pendentes da tabela `outbox`.
+
+### Ciclo
+
+1. Abre uma transação e trava um lote de linhas prontas com `FOR UPDATE SKIP LOCKED`, em ordem de `ocorrido_em` e `sequencia`. Uma linha está pronta quando está pendente, já passou de `proxima_tentativa_em` e não existe linha pendente anterior com a mesma `chave_particao`.
+2. Monta o envelope a partir das colunas e publica cada linha no tópico do seu `tipo_evento`, com `chave_particao` como chave da mensagem.
+3. Espera a confirmação do broker de cada linha. O produtor usa `acks=all` e idempotência habilitada.
+4. Marca as confirmadas como `PUBLICADO`. Nas que falharam, soma uma tentativa, guarda o erro e agenda a próxima tentativa com backoff exponencial. Ao atingir o limite de tentativas, a linha vira `FALHA` e um log de erro é registrado.
+5. Confirma a transação.
+
+Intervalo, tamanho do lote, limite de tentativas e backoff ficam em `prazos.outbox.relay` no `application.yml`. Uma limpeza agendada apaga as linhas `PUBLICADO` mais antigas que `prazos.outbox.limpeza.reter-por`. Linhas pendentes e em falha nunca são apagadas.
+
+### Garantias para quem consome
+
+- **Pelo menos uma vez.** Um evento pode chegar mais de uma vez. Isso acontece se o serviço cair entre a confirmação do broker e o commit, ou se a confirmação de uma tentativa se perder por tempo esgotado e o broker gravar a mensagem mesmo assim. As cópias têm o mesmo `eventId`, e o consumidor deve descartar as repetidas por ele.
+- **Ordem por processo.** Os eventos de um mesmo processo saem na ordem de `ocorrido_em`, inclusive com mais de uma instância do relay: o evento seguinte só sai depois que o anterior foi publicado ou virou falha definitiva. Os limites dessa garantia estão em `docs/DECISOES.md`.
+- **Falha definitiva abre lacuna.** Quando uma linha vira `FALHA`, os eventos seguintes do mesmo processo voltam a sair. A linha fica na tabela para inspeção e pode voltar à fila com:
+
+```sql
+UPDATE outbox
+SET status = 'PENDENTE', falhou_em = NULL, tentativas = 0, proxima_tentativa_em = NULL
+WHERE id = '<id do evento>';
+```
+
+- **Ordem das chaves do payload.** O payload vem da coluna `jsonb`, que não preserva a ordem das chaves. Leia os campos pelo nome.
+
+### Observabilidade
+
+| Recurso | Endereço | Descrição |
+|---|---|---|
+| `prazos.outbox.pendentes` | `/actuator/metrics/prazos.outbox.pendentes` | linhas aguardando publicação |
+| `prazos.outbox.pendente.mais.antiga.idade` | `/actuator/metrics/prazos.outbox.pendente.mais.antiga.idade` | idade em segundos da pendente mais antiga, zero sem pendentes |
+| `prazos.outbox.falhas` | `/actuator/metrics/prazos.outbox.falhas` | linhas em falha definitiva |
+| health indicator `outbox` | `/actuator/health` | `DOWN` quando a pendente mais antiga passa de `prazos.outbox.saude.idade-maxima` |
+
+O indicador `outbox` entra no estado geral de `/actuator/health`, mas fica fora do grupo `readiness`: com o Kafka fora do ar a API continua aceitando publicações.

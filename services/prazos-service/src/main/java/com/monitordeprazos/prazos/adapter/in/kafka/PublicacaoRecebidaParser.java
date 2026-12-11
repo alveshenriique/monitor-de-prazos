@@ -1,5 +1,6 @@
 package com.monitordeprazos.prazos.adapter.in.kafka;
 
+import com.monitordeprazos.prazos.application.port.in.Canal;
 import com.monitordeprazos.prazos.application.port.in.RegistrarPublicacaoCommand;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -54,10 +55,11 @@ class PublicacaoRecebidaParser {
             throw new MensagemInvalidaException("O campo payload é obrigatório e deve ser um objeto.");
         }
         return new RegistrarPublicacaoCommand(
+                Canal.KAFKA,
+                eventId,
                 texto(payload, "numeroProcesso"),
                 data(payload, "dataDisponibilizacao"),
-                inteiro(payload, "prazoEmDias"),
-                eventId);
+                inteiro(payload, "prazoEmDias"));
     }
 
     private static String texto(JsonNode no, String campo) {
