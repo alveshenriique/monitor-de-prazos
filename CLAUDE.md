@@ -95,10 +95,20 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env down -v
 Endereços no host com o `.env.example` padrão:
 
 - prazos-service: `http://localhost:8081/actuator/health`
+- Swagger UI do prazos-service: `http://localhost:8081/swagger-ui.html`
 - notificacao-service: `http://localhost:8082/actuator/health`
 - Kafka UI: `http://localhost:8080`
 - Kafka: `localhost:9094`
 - Postgres: `localhost:5433`
+
+Simulador de publicações, com o ambiente no ar. O segundo comando reenvia a última mensagem com o mesmo `eventId`:
+
+```bash
+scripts/simular-publicacoes.sh 10
+scripts/simular-publicacoes.sh --reenviar
+```
+
+Exemplos de todas as rotas da API estão em `http/prazos.http`, para a extensão REST Client do VS Code.
 
 Inspeção do ambiente:
 
