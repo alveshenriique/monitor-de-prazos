@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, type QueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  type Query,
+  type QueryClient,
+} from '@tanstack/react-query'
 import { URGENCIAS, type Urgencia } from '../dominio/urgencia'
 import {
   buscarPrazo,
@@ -96,15 +102,38 @@ export function inserirNaPagina(
   return { ...pagina, itens: [...pagina.itens, prazo].sort(antes), totalItens, totalPaginas }
 }
 
-/** Atualiza as listas em cache com o prazo recebido ao vivo e pede um resumo novo. */
+/**
+ * Atualiza as listas em cache com o prazo recebido ao vivo e pede um resumo novo.
+ *
+ * Uma lista sem dados ou com uma busca em andamento pode ter lido o banco antes deste prazo, e a resposta
+ * dessa busca apagaria a inserção. Como o SSE só envia depois do commit, essas listas são buscadas de novo,
+ * cancelando a busca antiga.
+ */
 export function receberPrazoAoVivo(cliente: QueryClient, prazo: PrazoMonitorado): void {
+  const listas = [...chaves.monitorados, 'lista']
   for (const [chave, pagina] of cliente.getQueriesData<Pagina<PrazoMonitorado>>({
-    queryKey: [...chaves.monitorados, 'lista'],
+    queryKey: listas,
   })) {
     const filtro = chave[2] as FiltroDaLista | undefined
     if (pagina && filtro) {
       cliente.setQueryData(chave, inserirNaPagina(pagina, prazo, filtro))
     }
+  }
+  const desatualizadas = new Set(
+    cliente
+      .getQueryCache()
+      .findAll({ queryKey: listas })
+      .filter(
+        (consulta) =>
+          consulta.state.fetchStatus === 'fetching' || consulta.state.data === undefined,
+      ),
+  )
+  if (desatualizadas.size > 0) {
+    const filtro = {
+      queryKey: listas,
+      predicate: (consulta: Query) => desatualizadas.has(consulta),
+    }
+    void cliente.cancelQueries(filtro).then(() => cliente.invalidateQueries(filtro))
   }
   void cliente.invalidateQueries({ queryKey: chaves.resumo })
 }
