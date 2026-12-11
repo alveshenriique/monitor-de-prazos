@@ -4,15 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.web.client.RestClient;
 
-@Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class NotificacaoServiceApplicationTests {
+class NotificacaoServiceApplicationTests extends TesteDeIntegracao {
 
     private final RestClient restClient;
     private final Flyway flyway;
@@ -32,11 +28,11 @@ class NotificacaoServiceApplicationTests {
     }
 
     @Test
-    void migracaoInicialAplicadaNoPostgres() {
+    void migracoesAplicadasNoPostgres() {
         var info = flyway.info();
 
         assertThat(info.current()).isNotNull();
-        assertThat(info.current().getVersion().getVersion()).isEqualTo("1");
+        assertThat(info.current().getVersion().getVersion()).isEqualTo("2");
         assertThat(info.pending()).isEmpty();
     }
 
