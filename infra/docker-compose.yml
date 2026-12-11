@@ -94,7 +94,7 @@ services:
       DB_USER: ${PRAZOS_DB_USER}
       DB_PASSWORD: ${PRAZOS_DB_PASSWORD}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      CORS_ORIGENS_PERMITIDAS: ${CORS_ORIGENS_PERMITIDAS:-}
+      CORS_ORIGENS_PERMITIDAS: ${CORS_ORIGENS_PERMITIDAS:-http://localhost:3000,http://localhost:5173}
     depends_on:
       postgres:
         condition: service_healthy
@@ -122,7 +122,7 @@ services:
       DB_USER: ${NOTIFICACAO_DB_USER}
       DB_PASSWORD: ${NOTIFICACAO_DB_PASSWORD}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      CORS_ORIGENS_PERMITIDAS: ${CORS_ORIGENS_PERMITIDAS:-}
+      CORS_ORIGENS_PERMITIDAS: ${CORS_ORIGENS_PERMITIDAS:-http://localhost:3000,http://localhost:5173}
       FUSO_HORARIO: ${FUSO_HORARIO:-America/Sao_Paulo}
     depends_on:
       postgres:
@@ -137,6 +137,28 @@ services:
       timeout: 5s
       retries: 12
       start_period: 40s
+
+  web:
+    build:
+      context: ../web
+      args:
+        VITE_API_PRAZOS_URL: http://localhost:${PRAZOS_SERVICE_PORTA:-8081}
+        VITE_API_NOTIFICACAO_URL: http://localhost:${NOTIFICACAO_SERVICE_PORTA:-8082}
+        VITE_FUSO_HORARIO: ${FUSO_HORARIO:-America/Sao_Paulo}
+    image: monitor-de-prazos/web:dev
+    ports:
+      - "${WEB_PORTA:-3000}:80"
+    depends_on:
+      prazos-service:
+        condition: service_healthy
+      notificacao-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
 
 volumes:
   postgres-data:

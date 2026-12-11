@@ -31,7 +31,7 @@ class CorsIntegracaoTest extends TesteDeIntegracao {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"http://localhost:5173", "http://localhost:4173"})
+    @ValueSource(strings = {"http://localhost:3000", "http://localhost:5173"})
     void liberaOPostDePublicacaoParaAsOrigensConfiguradas(String origem) throws Exception {
         var resposta = preflight("/api/publicacoes", origem, "POST", "content-type,idempotency-key");
 
@@ -46,14 +46,14 @@ class CorsIntegracaoTest extends TesteDeIntegracao {
     @Test
     void expoeOLocationNaRespostaDaRequisicaoReal() throws Exception {
         var requisicao = HttpRequest.newBuilder(uri("/api/prazos"))
-                .header("Origin", "http://localhost:5173")
+                .header("Origin", "http://localhost:3000")
                 .GET()
                 .build();
 
         var resposta = HTTP.send(requisicao, HttpResponse.BodyHandlers.ofString());
 
         assertThat(resposta.statusCode()).isEqualTo(200);
-        assertThat(resposta.headers().firstValue("Access-Control-Allow-Origin")).hasValue("http://localhost:5173");
+        assertThat(resposta.headers().firstValue("Access-Control-Allow-Origin")).hasValue("http://localhost:3000");
         assertThat(resposta.headers().firstValue("Access-Control-Expose-Headers")).hasValue("Location");
     }
 
@@ -67,7 +67,7 @@ class CorsIntegracaoTest extends TesteDeIntegracao {
 
     @Test
     void recusaMetodoForaDaLista() throws Exception {
-        var resposta = preflight("/api/publicacoes", "http://localhost:5173", "DELETE", "content-type");
+        var resposta = preflight("/api/publicacoes", "http://localhost:3000", "DELETE", "content-type");
 
         assertThat(resposta.statusCode()).isEqualTo(403);
     }

@@ -1,0 +1,59 @@
+.selo {
+  --cor: var(--tinta-suave);
+  --fundo: var(--papel);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem 0.125rem 0.375rem;
+  border: 1px solid color-mix(in srgb, var(--cor) 45%, transparent);
+  border-radius: var(--raio-pequeno);
+  background: var(--fundo);
+  color: var(--cor);
+  font-size: var(--t-0);
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* Um quadrado cheio para os urgentes e vazado para os demais: a forma também diferencia. */
+.selo::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1.5px solid currentcolor;
+  border-radius: 1px;
+}
+
+.vencido,
+.venceHoje,
+.critico {
+  &::before {
+    background: currentcolor;
+  }
+}
+
+.vencido {
+  --cor: var(--urg-vencido);
+  --fundo: var(--urg-vencido-fundo);
+}
+
+.venceHoje {
+  --cor: var(--urg-vence-hoje);
+  --fundo: var(--urg-vence-hoje-fundo);
+}
+
+.critico {
+  --cor: var(--urg-critico);
+  --fundo: var(--urg-critico-fundo);
+}
+
+.atencao {
+  --cor: var(--urg-atencao);
+  --fundo: var(--urg-atencao-fundo);
+}
+
+.normal {
+  --cor: var(--urg-normal);
+  --fundo: var(--urg-normal-fundo);
+}

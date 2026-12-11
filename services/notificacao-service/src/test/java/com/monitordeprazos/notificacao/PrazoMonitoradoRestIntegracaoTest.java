@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.JsonNode;
@@ -100,8 +101,25 @@ class PrazoMonitoradoRestIntegracaoTest extends TesteDeIntegracao {
                 .isEqualTo(HOJE.plusDays(7).toString());
     }
 
+    @Test
+    void buscaPeloNumeroDoProcessoComOuSemMascara() throws Exception {
+        var prazo = new PrazoMonitorado(UUID.randomUUID(), "7654321-10.2026.8.26.0100", HOJE, HOJE.plusDays(1),
+                HOJE.plusDays(30), 13, List.of());
+        registrarPrazoCalculado.registrar(new PrazoCalculadoRecebido(UUID.randomUUID(), Instant.now(), prazo));
+
+        for (String trecho : List.of("7654321-10.2026", "765432110", "8.26.0100")) {
+            JsonNode corpo = jsonMapper.readTree(get("/api/prazos-monitorados?processo=" + trecho).body());
+            assertThat(corpo.path("itens").valueStream().map(item -> item.path("prazoId").stringValue()))
+                    .as("busca por %s", trecho)
+                    .contains(prazo.prazoId().toString());
+        }
+        JsonNode exato = jsonMapper.readTree(get("/api/prazos-monitorados?processo=7654321-10.2026.8.26.0100").body());
+        assertThat(exato.path("totalItens").intValue()).isEqualTo(1);
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource({
+            "processo=12ab, processo",
             "urgencia=URGENTE, urgencia",
             "pagina=-1, pagina",
             "tamanho=101, tamanho"
@@ -117,13 +135,19 @@ class PrazoMonitoradoRestIntegracaoTest extends TesteDeIntegracao {
         assertThat(resposta.body()).contains(campo);
     }
 
-    @Test
-    void corsLiberaAOrigemConfigurada() throws Exception {
-        var permitida = preflight("http://localhost:5173");
-        var recusada = preflight("http://outra-origem.example");
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"http://localhost:3000", "http://localhost:5173"})
+    void corsLiberaAsOrigensConfiguradas(String origem) throws Exception {
+        var permitida = preflight(origem);
 
         assertThat(permitida.statusCode()).isEqualTo(200);
-        assertThat(permitida.headers().firstValue("Access-Control-Allow-Origin")).hasValue("http://localhost:5173");
+        assertThat(permitida.headers().firstValue("Access-Control-Allow-Origin")).hasValue(origem);
+    }
+
+    @Test
+    void corsRecusaOrigemNaoConfigurada() throws Exception {
+        var recusada = preflight("http://outra-origem.example");
+
         assertThat(recusada.statusCode()).isEqualTo(403);
         assertThat(recusada.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
     }

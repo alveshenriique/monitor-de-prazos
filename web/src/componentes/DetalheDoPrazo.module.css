@@ -1,0 +1,53 @@
+.detalhe {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.cabecalho {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.processo {
+  font-size: var(--t-4);
+  font-stretch: 72%;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.situacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--t-1);
+  color: var(--tinta-suave);
+}
+
+.secao {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.secao h3 {
+  font-size: var(--t-2);
+  font-weight: 700;
+}
+
+.introducao {
+  max-width: 60ch;
+  font-size: var(--t-1);
+  color: var(--tinta-suave);
+}
+
+.aviso {
+  color: var(--tinta-suave);
+}
+
+.erro {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  color: var(--urg-vencido);
+}

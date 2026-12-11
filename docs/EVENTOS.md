@@ -252,4 +252,5 @@ data: {"prazoId":"8bdd13de-304f-4526-a5f0-f3027b6aa90a","numeroProcesso":"000123
 - Cada `eventId` gera no máximo um evento SSE, porque as cópias repetidas são descartadas antes da gravação.
 - Comentários `heartbeat` chegam a cada 15 segundos. O servidor encerra a conexão depois de 30 minutos e sugere reconectar em 3 segundos.
 - Eventos perdidos durante uma desconexão não são reenviados. Ao reconectar, o cliente busca a lista em `GET /api/prazos-monitorados`.
+- Cada cliente tem uma fila de envio limitada, de 256 eventos por padrão. Um cliente que não acompanha o stream e enche a fila é desconectado; ao reconectar, ele busca a lista pela API. Um cliente lento não atrasa o consumo do Kafka nem os outros clientes.
 - As conexões ficam na memória da instância. Com mais de uma instância, cada cliente receberia só parte dos eventos; o limite está em `docs/DECISOES.md`.

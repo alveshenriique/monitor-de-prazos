@@ -1,0 +1,131 @@
+@import '@fontsource-variable/archivo/wdth.css';
+
+/*
+ * Paleta da agenda de controladoria: papel frio, tinta azul-marinho e caneta esferográfica azul para o que
+ * é interativo. As urgências usam tintas de carimbo, sempre acompanhadas do nome.
+ */
+:root {
+  --papel: #f4f6f8;
+  --folha: #ffffff;
+  --tinta: #16233b;
+  --tinta-suave: #4b5a72;
+  --linha: #d6dde5;
+  --linha-forte: #a9b4c2;
+  --caneta: #2a4bd1;
+  --caneta-fundo: #e8edfc;
+  --marca-texto: #fff2a8;
+
+  --urg-vencido: #8b1c2b;
+  --urg-vencido-fundo: #f7e4e6;
+  --urg-vence-hoje: #bd2a2e;
+  --urg-vence-hoje-fundo: #fbe8e7;
+  --urg-critico: #a8500c;
+  --urg-critico-fundo: #fcede0;
+  --urg-atencao: #7d6200;
+  --urg-atencao-fundo: #faf2d2;
+  --urg-normal: #2c6a56;
+  --urg-normal-fundo: #e3f0ea;
+
+  --motivo-fim-de-semana: #b9c2ce;
+  --motivo-feriado: #d9879a;
+  --motivo-recesso: #8d97d6;
+  --motivo-suspensao: #e0a15a;
+  --motivo-expediente: #6d7c93;
+
+  --fonte: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+  /* Escala de tipos com razão de quarta justa, 4:3. */
+  --t-0: 0.75rem;
+  --t-1: 0.875rem;
+  --t-2: 1rem;
+  --t-3: 1.3125rem;
+  --t-4: 1.75rem;
+  --t-5: 2.375rem;
+
+  --raio-pequeno: 3px;
+  --raio: 6px;
+  --raio-painel: 14px;
+  --sombra-painel: -24px 0 48px rgb(22 35 59 / 18%);
+  --foco: 0 0 0 3px var(--folha), 0 0 0 5px var(--caneta);
+
+  color-scheme: light;
+  font-family: var(--fonte);
+  font-size: 100%;
+  line-height: 1.5;
+  color: var(--tinta);
+  background: var(--papel);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+  border-radius: var(--raio-pequeno);
+}
+
+.numeros {
+  font-variant-numeric: tabular-nums;
+}
+
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

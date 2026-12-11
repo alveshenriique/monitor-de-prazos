@@ -1,0 +1,69 @@
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(22 35 59 / 28%);
+  animation: aparecer 160ms ease-out;
+}
+
+.painel {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 38rem);
+  height: 100%;
+  border-radius: var(--raio-painel) 0 0 var(--raio-painel);
+  background: var(--folha);
+  box-shadow: var(--sombra-painel);
+  animation: deslizar 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.painel:focus-visible {
+  box-shadow: var(--sombra-painel);
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--linha);
+}
+
+.titulo {
+  font-size: var(--t-3);
+  font-stretch: 85%;
+  font-weight: 700;
+}
+
+.conteudo {
+  flex: 1;
+  padding: 1.25rem 1.5rem 2rem;
+  overflow-y: auto;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes deslizar {
+  from {
+    transform: translateX(2.5rem);
+    opacity: 0;
+  }
+}
+
+@media (width < 40rem) {
+  .painel {
+    border-radius: 0;
+  }
+
+  .topo,
+  .conteudo {
+    padding-inline: 1rem;
+  }
+}

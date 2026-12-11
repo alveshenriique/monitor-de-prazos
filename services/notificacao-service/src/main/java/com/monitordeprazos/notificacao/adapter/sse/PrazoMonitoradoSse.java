@@ -1,4 +1,4 @@
-package com.monitordeprazos.notificacao.adapter.out.sse;
+package com.monitordeprazos.notificacao.adapter.sse;
 
 import com.monitordeprazos.notificacao.application.port.PrazoComUrgencia;
 import com.monitordeprazos.notificacao.domain.model.PrazoMonitorado;

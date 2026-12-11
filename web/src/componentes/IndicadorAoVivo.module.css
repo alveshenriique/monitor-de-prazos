@@ -1,0 +1,61 @@
+.indicador {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--folha);
+  font-size: var(--t-1);
+  font-weight: 600;
+  color: var(--tinta-suave);
+  white-space: nowrap;
+}
+
+.luz {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--linha-forte);
+}
+
+.indicador[data-estado='conectado'] {
+  color: var(--caneta);
+
+  & .luz {
+    background: var(--caneta);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--caneta) 50%, transparent);
+    animation: pulso 2.4s ease-out infinite;
+  }
+}
+
+.indicador[data-estado='reconectando'] .luz {
+  border: 2px solid var(--urg-atencao);
+  background: transparent;
+  animation: piscar 1.2s steps(2) infinite;
+}
+
+.indicador[data-estado='desconectado'] {
+  color: var(--urg-vencido);
+
+  & .luz {
+    border-radius: 1px;
+    background: var(--urg-vencido);
+  }
+}
+
+@keyframes pulso {
+  70% {
+    box-shadow: 0 0 0 0.375rem transparent;
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@keyframes piscar {
+  50% {
+    opacity: 0.2;
+  }
+}

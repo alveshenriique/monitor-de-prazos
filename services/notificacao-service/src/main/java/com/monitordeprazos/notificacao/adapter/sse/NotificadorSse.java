@@ -1,4 +1,4 @@
-package com.monitordeprazos.notificacao.adapter.out.sse;
+package com.monitordeprazos.notificacao.adapter.sse;
 
 import com.monitordeprazos.notificacao.application.port.out.NotificadorEmTempoReal;
 import com.monitordeprazos.notificacao.application.port.out.NovoPrazoMonitorado;

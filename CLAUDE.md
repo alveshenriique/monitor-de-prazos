@@ -95,6 +95,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env down -v
 
 Endereços no host com o `.env.example` padrão:
 
+- Painel: `http://localhost:3000`
 - prazos-service: `http://localhost:8081/actuator/health`
 - Swagger UI do prazos-service: `http://localhost:8081/swagger-ui.html`
 - Saúde e métricas da outbox: `http://localhost:8081/actuator/health` e `http://localhost:8081/actuator/metrics/prazos.outbox.pendentes`
@@ -111,6 +112,14 @@ Simulador de publicações, com o ambiente no ar. O segundo comando reenvia a ú
 ```bash
 scripts/simular-publicacoes.sh 10
 scripts/simular-publicacoes.sh --reenviar
+```
+
+Painel em desenvolvimento, executado em `web/` com os serviços no ar. Abre em `http://localhost:5173`:
+
+```bash
+npm ci
+npm run dev
+npm run lint && npm run typecheck && npm test && npm run build
 ```
 
 Exemplos de todas as rotas das APIs estão em `http/prazos.http` e `http/notificacao.http`, para a extensão REST Client do VS Code.

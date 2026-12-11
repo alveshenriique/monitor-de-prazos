@@ -1,0 +1,49 @@
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.busca {
+  display: grid;
+  gap: 0.25rem;
+  width: min(100%, 22rem);
+}
+
+.busca label {
+  font-size: var(--t-1);
+  font-weight: 600;
+}
+
+.busca input {
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  background: var(--folha);
+  font-variant-numeric: tabular-nums;
+}
+
+.busca input:focus-visible {
+  border-color: var(--caneta);
+}
+
+.situacao {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  font-size: var(--t-1);
+  color: var(--tinta-suave);
+}
+
+.situacao:empty {
+  min-height: 0;
+}
+
+.atualizando {
+  font-size: var(--t-0);
+}

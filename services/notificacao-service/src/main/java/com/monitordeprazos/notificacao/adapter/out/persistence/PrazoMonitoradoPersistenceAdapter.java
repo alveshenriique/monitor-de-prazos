@@ -7,6 +7,7 @@ import com.monitordeprazos.notificacao.domain.model.FaixaDeVencimento;
 import com.monitordeprazos.notificacao.domain.model.PrazoMonitorado;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -41,10 +42,12 @@ class PrazoMonitoradoPersistenceAdapter implements PrazoMonitoradoRepository {
     }
 
     @Override
-    public Pagina<PrazoMonitorado> listarPorVencimento(FaixaDeVencimento faixa, PaginaSolicitada pagina) {
-        Page<PrazoMonitoradoEntity> resultado = repository.findByVencimentoBetween(
+    public Pagina<PrazoMonitorado> listarPorVencimento(
+            FaixaDeVencimento faixa, Optional<String> digitosDoProcesso, PaginaSolicitada pagina) {
+        Page<PrazoMonitoradoEntity> resultado = repository.listar(
                 faixa.desde().orElse(MENOR_DATA),
                 faixa.ate().orElse(MAIOR_DATA),
+                "%" + digitosDoProcesso.orElse("") + "%",
                 PageRequest.of(pagina.numero(), pagina.tamanho(), POR_VENCIMENTO));
         return new Pagina<>(
                 resultado.getContent().stream().map(mapper::paraDominio).toList(),

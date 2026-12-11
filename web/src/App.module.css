@@ -1,0 +1,11 @@
+.pagina {
+  width: min(100% - 2.5rem, 76rem);
+  margin-inline: auto;
+  padding-bottom: 3rem;
+}
+
+@media (width < 40rem) {
+  .pagina {
+    width: min(100% - 1.5rem, 76rem);
+  }
+}

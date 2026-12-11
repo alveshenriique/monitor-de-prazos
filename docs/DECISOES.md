@@ -454,6 +454,7 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Decisão:** o registro de conexões, o envio, o heartbeat e a rota `GET /api/stream/prazos` ficam juntos em `adapter.out.sse`.
 - **Alternativa descartada:** a rota em `adapter.in.web` e o envio em `adapter.out.sse`.
 - **Motivo:** a rota e o envio compartilham o registro de conexões abertas. Separados, um adaptador dependeria do outro, o que a regra do ArchUnit proíbe. O CORS de `/api/**`, configurado em `adapter.in.web`, vale também para a rota do SSE.
+- **Atualização:** na fase 6 o adaptador passou para `adapter.sse`, com a exceção declarada no ArchUnit.
 
 ### Estratégia do SSE
 
@@ -470,8 +471,7 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
   - as conexões ficam na memória de cada instância, e o evento chega só aos clientes conectados à instância que consumiu a mensagem;
   - com mais de uma instância no mesmo grupo de consumidores, cada cliente veria só parte dos prazos novos;
   - escalar exigiria que cada instância recebesse todos os eventos, com um grupo de consumidores por instância ou um canal como o `LISTEN/NOTIFY` do Postgres;
-  - o projeto roda com uma instância;
-  - o envio acontece na thread do consumidor Kafka, então um cliente lento pode atrasar o consumo; com o volume do projeto isso não aparece.
+  - o projeto roda com uma instância.
 
 ### CORS por variável de ambiente
 
@@ -493,3 +493,98 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
   - O cliente SSE dos testes usa o `HttpClient` do JDK e interpreta o formato `text/event-stream`.
 - **Alternativa descartada:** falhar antes da transação, esperar um tempo fixo ou usar um cliente SSE de biblioteca.
 - **Motivo:** a falha depois do agendamento é o único jeito de provar que o envio espera o commit. Uma falha antes da transação passaria mesmo com o envio imediato. A mesma chave leva as mensagens à mesma partição, consumida em ordem, então a chegada do sentinela prova que as anteriores terminaram, sem `Thread.sleep`. O cliente do JDK evita dependência nova.
+
+## Fase 6: Painel
+
+### Envio SSE assíncrono com fila por cliente
+
+- **Decisão:** cada conexão SSE tem uma fila limitada, de 256 eventos por padrão em `SSE_FILA_POR_CLIENTE`. Quem publica, como a thread do consumidor Kafka ou a do heartbeat, só coloca o evento já montado na fila de cada conexão, sem esperar. Um executor próprio, de threads virtuais, esvazia cada fila com no máximo uma tarefa por conexão, o que mantém a ordem. Um cliente que enche a fila é desconectado na hora, e ao reconectar busca a lista pela API. As métricas `notificacao.sse.conexoes` e `notificacao.sse.desconexoes`, com o motivo, ficam no Actuator.
+- **Alternativa descartada:** enviar na thread do consumidor, como na fase 5, ou um pool fixo de threads comuns.
+- **Motivo:** um envio para um cliente que não lê o stream bloqueia até o tempo de escrita do servidor esgotar, e na thread do consumidor isso parava a entrega para todos. Com a fila limitada, a memória por cliente tem teto e um cliente travado não segura ninguém. Threads virtuais deixam um envio bloqueado custar pouco, e o Tomcat e o Spring usam travas que não prendem a thread de plataforma. O teste de integração com um cliente que para de ler mostrou que o consumo segue normal, e o mesmo teste falha quando o envio volta a ser síncrono.
+
+### Evento SSE montado uma vez
+
+- **Decisão:** o evento é montado uma vez, num conjunto imutável de partes, e o mesmo conjunto vai para a fila de todas as conexões.
+- **Alternativa descartada:** passar o `SseEventBuilder` para cada conexão.
+- **Motivo:** o `build()` do `SseEventBuilder` do Spring acrescenta uma quebra de linha a cada chamada, e reaproveitar o builder corromperia o evento a partir do segundo cliente.
+
+### Conexões SSE encerradas antes do desligamento gracioso
+
+- **Decisão:** o canal SSE implementa `SmartLifecycle` na fase padrão e encerra as conexões abertas antes do desligamento gracioso do servidor web.
+- **Alternativa descartada:** encerrar as conexões no `@PreDestroy`, como na fase 5.
+- **Motivo:** o desligamento gracioso espera as requisições ativas, e cada conexão SSE é uma requisição ativa. Com o encerramento no `@PreDestroy`, que roda depois, o serviço esperava o limite de 30 segundos da fase para desligar sempre que havia um cliente conectado. O sintoma apareceu como o Surefire matando a JVM dos testes.
+
+### Adaptador SSE de entrada e de saída
+
+- **Decisão:** a rota de inscrição, o registro de conexões, a fila e o envio ficam em `adapter.sse`, fora de `adapter.in` e `adapter.out`. O `ArquiteturaTest` do notificacao-service declara essa exceção de forma explícita, e só para esse pacote:
+  - uma regra exige que todo adaptador fique em `adapter.in.<nome>`, `adapter.out.<nome>` ou `adapter.sse`;
+  - a regra de fatias usa uma atribuição própria, em que `adapter.sse` é uma fatia como as outras e continua proibido de depender de outro adaptador e de ser usado por eles.
+- **Alternativa descartada:** manter o pacote em `adapter.out.sse` com o controller dentro, ou separar a rota em `adapter.in.web`.
+- **Motivo:** o SSE é um adaptador de entrada e de saída ao mesmo tempo: o cliente se inscreve e recebe os eventos pela mesma conexão. Em `adapter.out` o nome escondia a rota de entrada. Separados, os dois lados dependeriam um do outro. Com a regra antiga, um pacote fora do padrão `adapter.(*).(*)` ficaria sem nenhuma verificação de fatia; a atribuição explícita fecha essa brecha, e classes temporárias violando cada regra confirmaram que elas falham.
+
+
+### Busca pelo número do processo na API
+
+- **Decisão:** `GET /api/prazos-monitorados` aceita o parâmetro `processo`, com dígitos, pontos e traços. O serviço compara só os dígitos, então a busca funciona com ou sem máscara e com parte do número. O filtro chega ao caso de uso como `FiltroDePrazos`, junto da urgência.
+- **Alternativa descartada:** buscar no navegador dentro da página carregada.
+- **Motivo:** a lista é paginada, e filtrar no navegador só acharia o que já está na página aberta. A busca na API vale para todos os prazos e mantém a contagem e a paginação certas.
+
+### Estilo do painel
+
+- **Decisão:** CSS Modules com aninhamento nativo de CSS e variáveis em `estilos/global.css`, sem biblioteca de componentes. O conceito visual é uma agenda de controladoria: papel frio, tinta azul-marinho, azul de caneta para o que é interativo e ao vivo, marca-texto amarelo para o prazo que acabou de chegar e cores de carimbo para a urgência, sempre acompanhadas do texto. A fonte é a Archivo variável, com larguras condensadas nos números, servida pelo pacote `@fontsource-variable/archivo`. O calendário do detalhe é a peça de destaque: dias contados numerados em azul e dias desconsiderados hachurados, com o motivo escrito em cada dia e a contagem na legenda. As animações respeitam `prefers-reduced-motion`.
+- **Alternativa descartada:** Tailwind ou uma biblioteca de componentes como MUI.
+- **Motivo:** o painel é uma tela só, e CSS Modules não pedem dependência nem etapa de build além do Vite. Uma biblioteca de componentes traria peso e uma cara genérica, e o calendário precisaria ser feito à mão de qualquer jeito. A fonte vem por pacote, e não do Google Fonts, para o painel não depender de um serviço externo e funcionar sem internet; ela é a única dependência de estilo. A skill frontend-design guiou o conceito, e o CLAUDE.md prevaleceu nos pontos de texto e acessibilidade.
+
+### TanStack Query como cache da lista ao vivo
+
+- **Decisão:** a lista, o resumo e o detalhe são consultas do TanStack Query. Um prazo novo do SSE entra direto nas listas em cache que correspondem ao filtro, na posição do vencimento, e o resumo é buscado de novo. A cada abertura da conexão, inclusive a primeira e cada reconexão, todas as consultas de prazos monitorados são invalidadas e buscadas de novo.
+- **Alternativa descartada:** buscar a lista inteira a cada evento, ou guardar os prazos num estado próprio do React.
+- **Motivo:** inserir no cache mostra o prazo na hora e permite a animação só no item novo, sem uma requisição por evento. Buscar de novo ao abrir a conexão cobre os eventos perdidos enquanto ela estava caída, já que o SSE não reenvia nada. O TanStack Query já resolve cache, carregamento e erro, que num estado próprio teriam de ser escritos à mão.
+
+### Urgência recalculada no navegador
+
+- **Decisão:** a urgência e o texto de quantos dias faltam são recalculados no navegador a partir do vencimento e do dia de hoje no fuso de `VITE_FUSO_HORARIO`, com as mesmas faixas do notificacao-service. O dia de hoje é conferido a cada minuto, para virar à meia-noite.
+- **Alternativa descartada:** exibir só a urgência que veio da API.
+- **Motivo:** um painel aberto de um dia para o outro mostraria urgências do dia anterior até a próxima busca. A API continua sendo a fonte do filtro e da contagem, que são buscados de novo periodicamente.
+
+### Detalhe buscado no prazos-service
+
+- **Decisão:** o painel lateral usa o item da lista para o cabeçalho e busca `GET /api/prazos/{id}` no prazos-service para a linha do tempo e o calendário.
+- **Alternativa descartada:** acrescentar a data de disponibilização e os dias desconsiderados ao prazo monitorado do notificacao-service.
+- **Motivo:** só o prazo calculado tem a data de disponibilização e a lista de dias desconsiderados com o motivo. Copiar esses dados para o notificacao-service mudaria o contrato do evento e o banco dele só para servir uma tela.
+
+### Chave de idempotência do formulário
+
+- **Decisão:** o formulário gera a `Idempotency-Key` com `crypto.randomUUID` e reaproveita a mesma chave enquanto o conteúdo não muda. Uma chave nova é gerada quando algum campo muda ou depois de um registro bem-sucedido.
+- **Alternativa descartada:** uma chave nova a cada clique em enviar.
+- **Motivo:** um reenvio depois de uma falha de rede é a mesma publicação, e com a mesma chave o prazos-service não a registra duas vezes. Uma chave por clique tiraria do formulário a proteção que a idempotência da API oferece.
+
+### Número CNJ gerado no navegador
+
+- **Decisão:** o botão de gerar número monta um número CNJ do segmento 8, tribunal 26, com o dígito verificador calculado em TypeScript pelo módulo 97, como o prazos-service valida.
+- **Alternativa descartada:** pedir um número ao servidor ou usar uma lista fixa.
+- **Motivo:** o cálculo é curto e testável, e números sempre novos evitam repetir processos ao simular várias publicações.
+
+### TypeScript 6 no painel
+
+- **Decisão:** TypeScript 6.0 em modo estrito, com `noUncheckedIndexedAccess` e `exactOptionalPropertyTypes`.
+- **Alternativa descartada:** TypeScript 7, que o modelo do Vite já traz.
+- **Motivo:** o typescript-eslint ainda exige TypeScript abaixo de 6.1, e as regras com verificação de tipos dependem dele.
+
+### ESLint e Prettier no lugar do oxlint
+
+- **Decisão:** ESLint com `typescript-eslint` nas regras estritas com tipos, `react-hooks`, `react-refresh` e `eslint-config-prettier`, e Prettier para a formatação. O `npm run lint` roda os dois e falha com qualquer aviso.
+- **Alternativa descartada:** o oxlint, que o modelo atual do Vite traz no lugar do ESLint.
+- **Motivo:** a fase pede ESLint e Prettier, e as regras com verificação de tipos e as de hooks do React ainda não têm equivalente completo no oxlint.
+
+### Testes do painel
+
+- **Decisão:** Vitest com jsdom e Testing Library. As consultas usam papéis e nomes acessíveis. O `fetch` é trocado por uma função de teste, e o `EventSource` por uma implementação falsa que o teste abre, derruba e alimenta com eventos.
+- **Alternativa descartada:** Jest, ou um servidor de mentira como o MSW.
+- **Motivo:** o Vitest usa a mesma configuração do Vite, sem transformação à parte. Trocar o `fetch` e o `EventSource` basta para as telas, e um servidor de mentira seria mais uma dependência sem ganho aqui. A integração de verdade foi conferida no ambiente do Compose com Playwright.
+
+### Painel servido por nginx
+
+- **Decisão:** o `web/Dockerfile` faz o build com Node 24 e serve o resultado com nginx 1.30, na porta 3000 do Compose. Os endereços das APIs entram como argumentos de build, porque o Vite os grava no código. O `index.html` vai sem cache e os arquivos com hash no nome ficam em cache por um ano. As origens padrão do CORS dos dois serviços passam a ser `http://localhost:3000` e `http://localhost:5173`.
+- **Alternativa descartada:** servir o build pelo `vite preview` ou por um dos serviços Spring.
+- **Motivo:** o `vite preview` não é feito para produção, e servir o painel por um serviço Spring misturaria o front com um serviço que tem outro dono. O nginx é pequeno e serve arquivos estáticos sem configuração extra.

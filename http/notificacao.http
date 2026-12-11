@@ -16,6 +16,15 @@ GET {{baseUrl}}/api/prazos-monitorados?urgencia=CRITICO
 ### Só os prazos já vencidos.
 GET {{baseUrl}}/api/prazos-monitorados?urgencia=VENCIDO
 
+### Busca pelo número do processo, com ou sem pontos e traços. Aceita um trecho do número.
+GET {{baseUrl}}/api/prazos-monitorados?processo=0001234-03.2026
+
+### Combina a busca com o filtro por urgência.
+GET {{baseUrl}}/api/prazos-monitorados?processo=0001234032026&urgencia=NORMAL
+
+### Erro 400: busca com letras.
+GET {{baseUrl}}/api/prazos-monitorados?processo=12ab
+
 ### Erro 400: urgência desconhecida.
 GET {{baseUrl}}/api/prazos-monitorados?urgencia=URGENTE
 
@@ -28,9 +37,9 @@ GET {{baseUrl}}/api/prazos-monitorados?tamanho=101
 GET {{baseUrl}}/api/stream/prazos
 Accept: text/event-stream
 
-### Preflight de CORS vindo do painel em desenvolvimento. Responde 200 com Access-Control-Allow-Origin.
+### Preflight de CORS vindo do painel servido pelo Compose. Responde 200 com Access-Control-Allow-Origin.
 OPTIONS {{baseUrl}}/api/prazos-monitorados
-Origin: http://localhost:5173
+Origin: http://localhost:3000
 Access-Control-Request-Method: GET
 
 ### Saúde do serviço.

@@ -1,0 +1,59 @@
+.primario,
+.secundario,
+.discreto {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: var(--raio);
+  font-size: var(--t-1);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.primario {
+  border: 1px solid var(--caneta);
+  background: var(--caneta);
+  color: var(--folha);
+}
+
+.primario:hover {
+  background: #1f3bb0;
+}
+
+.primario:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.secundario {
+  border: 1px solid var(--linha-forte);
+  background: var(--folha);
+  color: var(--tinta);
+}
+
+.secundario:hover {
+  border-color: var(--tinta-suave);
+}
+
+.secundario:disabled {
+  cursor: not-allowed;
+  color: var(--tinta-suave);
+  opacity: 0.6;
+}
+
+.discreto {
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--caneta);
+}
+
+.discreto:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
