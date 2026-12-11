@@ -7,6 +7,7 @@ import {
   somarDias,
   type DataIso,
 } from './datas'
+import { recessoQueContem, type PeriodoLegal } from './recesso'
 
 export interface DiaDesconsiderado {
   data: DataIso
@@ -158,13 +159,22 @@ export function contarMotivos(dias: readonly DiaDoPrazo[]): ContagemDoMotivo[] {
 /** Dias seguidos fora da contagem a partir dos quais o calendário mostra uma faixa com rótulo único. */
 const TAMANHO_MINIMO_DO_PERIODO = 3
 
+type DiaDesconsideradoDoPrazo = Extract<DiaDoPrazo, { tipo: 'desconsiderado' }>
+
 export interface PeriodoNaoContado {
+  /** O primeiro e o último dia desenhados na faixa. */
   inicio: DataIso
   fim: DataIso
   /** O motivo que mais aparece no período, sem contar o fim de semana. */
   motivo: string
   nome: string
   quantidade: number
+  /**
+   * As datas do rótulo. No recesso é o período legal, de 20/12 a 20/01, mesmo quando a faixa começa
+   * depois, num dia em que o fim de semana ou a publicação vieram antes; nos outros motivos, a própria faixa.
+   */
+  vigencia: PeriodoLegal
+  dias: readonly DiaDesconsideradoDoPrazo[]
 }
 
 /**
@@ -174,7 +184,7 @@ export interface PeriodoNaoContado {
  */
 export function montarPeriodos(dias: readonly DiaDoPrazo[]): PeriodoNaoContado[] {
   const periodos: PeriodoNaoContado[] = []
-  let sequencia: Extract<DiaDoPrazo, { tipo: 'desconsiderado' }>[] = []
+  let sequencia: DiaDesconsideradoDoPrazo[] = []
   const fechar = () => {
     const primeiro = sequencia[0]
     const ultimo = sequencia.at(-1)
@@ -190,12 +200,18 @@ export function montarPeriodos(dias: readonly DiaDoPrazo[]): PeriodoNaoContado[]
         if (motivo === null || quantidade > (porMotivo.get(motivo) ?? 0)) motivo = candidato
       }
       if (motivo !== null) {
+        const dominante = motivo
+        const diaDoMotivo = sequencia.find((dia) => dia.motivo === dominante)
+        const legal =
+          dominante === 'RECESSO' && diaDoMotivo ? recessoQueContem(diaDoMotivo.data) : null
         periodos.push({
           inicio: primeiro.data,
           fim: ultimo.data,
           motivo,
           nome: descreverMotivo(motivo).nome,
           quantidade: sequencia.length,
+          vigencia: legal ?? { inicio: primeiro.data, fim: ultimo.data },
+          dias: sequencia,
         })
       }
     }
@@ -212,9 +228,45 @@ export function montarPeriodos(dias: readonly DiaDoPrazo[]): PeriodoNaoContado[]
   return periodos
 }
 
-/** Rótulo da faixa do período. Ex.: Recesso forense, 22/12 a 20/01. */
+/** Rótulo da faixa do período. Ex.: Recesso forense, 20/12 a 20/01. */
 export function rotuloDoPeriodo(periodo: PeriodoNaoContado): string {
-  return `${periodo.nome}, ${formatarDiaEMes(periodo.inicio)} a ${formatarDiaEMes(periodo.fim)}`
+  const { inicio, fim } = periodo.vigencia
+  return `${periodo.nome}, ${formatarDiaEMes(inicio)} a ${formatarDiaEMes(fim)}`
+}
+
+const DENTRO_DO: Record<string, string> = {
+  RECESSO: 'Dentro do recesso',
+  SUSPENSAO_DE_PRAZO: 'Dentro da suspensão de prazo',
+}
+
+/**
+ * Explica os dias de outro motivo dentro de uma faixa, que a frase conta pelo próprio motivo. Ex.: Dentro do
+ * recesso, Natal e Confraternização Universal contam como feriados e 8 dias como fim de semana.
+ */
+function explicarPeriodo(periodo: PeriodoNaoContado): string | null {
+  const feriados = periodo.dias.filter(
+    (dia) => feriado(dia.motivo) && dia.motivo !== periodo.motivo,
+  )
+  const finsDeSemana = periodo.dias.filter((dia) => dia.motivo === 'FIM_DE_SEMANA').length
+  const partes: string[] = []
+  if (feriados.length > 0) {
+    const nomes =
+      feriados.length <= 3
+        ? juntar(feriados.map((dia) => dia.descricao))
+        : `${feriados.length} dias`
+    partes.push(
+      feriados.length === 1 ? `${nomes} conta como feriado` : `${nomes} contam como feriados`,
+    )
+  }
+  if (finsDeSemana > 0) {
+    const verbo = partes.length > 0 ? '' : finsDeSemana === 1 ? 'conta ' : 'contam '
+    partes.push(
+      `${finsDeSemana === 1 ? '1 dia' : `${finsDeSemana} dias`} ${verbo}como fim de semana`,
+    )
+  }
+  if (partes.length === 0) return null
+  const abertura = DENTRO_DO[periodo.motivo] ?? `Dentro do período de ${periodo.nome.toLowerCase()}`
+  return `${abertura}, ${juntar(partes)}.`
 }
 
 function feriado(motivo: string): boolean {
@@ -272,5 +324,9 @@ export function resumirPrazo(dias: readonly DiaDoPrazo[]): string {
     .sort(([, a], [, b]) => b.quantidade - a.quantidade)
     .map(([motivo, grupo]) => descreverQuantidade(motivo, grupo.nome, grupo.quantidade))
   const verbo = naoContados === 1 ? '1 dia não contou' : `${naoContados} dias não contaram`
-  return `${quantos} ${quando}. Da disponibilização ao vencimento, ${verbo}: ${juntar(partes)}.`
+  const explicacoes = montarPeriodos(dias).flatMap((periodo) => explicarPeriodo(periodo) ?? [])
+  return [
+    `${quantos} ${quando}. Da disponibilização ao vencimento, ${verbo}: ${juntar(partes)}.`,
+    ...explicacoes,
+  ].join(' ')
 }
