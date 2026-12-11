@@ -17,6 +17,9 @@ Este arquivo e `docs/PLANEJAMENTO.md` prevalecem sobre qualquer skill em `.claud
 - Trabalhe uma fase por vez, numa branch `feat/fase-N-nome`.
 - Execute você mesmo build, testes e validações. Não peça ao usuário para rodar comandos de validação.
 - Ao terminar a fase, pare e entregue um resumo: o que foi feito, como foi validado e decisões tomadas.
+- Ao final de cada fase, depois de `mvn verify` verde nos dois serviços, faça push da branch da fase com `git push -u origin <branch>`.
+- Nunca faça push na `main`, nunca faça merge e nunca abra o PR. O PR e o merge são feitos pelo Henrique no GitHub.
+- No resumo final da fase, entregue o título e a descrição do PR em português, prontos para copiar, em blocos de código separados. A descrição tem as seções "O que entra", "Como foi validado" e "Documentação". Sem rodapé de ferramenta, sem menção a coautoria e sem link de sessão. Não use travessão nem parênteses como pontuação.
 - Registre toda decisão técnica relevante em `docs/DECISOES.md`, com a alternativa descartada e o motivo.
 - Não adicione dependências fora da stack do planejamento sem justificar em `docs/DECISOES.md`.
 
@@ -92,10 +95,20 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env down -v
 Endereços no host com o `.env.example` padrão:
 
 - prazos-service: `http://localhost:8081/actuator/health`
+- Swagger UI do prazos-service: `http://localhost:8081/swagger-ui.html`
 - notificacao-service: `http://localhost:8082/actuator/health`
 - Kafka UI: `http://localhost:8080`
 - Kafka: `localhost:9094`
 - Postgres: `localhost:5433`
+
+Simulador de publicações, com o ambiente no ar. O segundo comando reenvia a última mensagem com o mesmo `eventId`:
+
+```bash
+scripts/simular-publicacoes.sh 10
+scripts/simular-publicacoes.sh --reenviar
+```
+
+Exemplos de todas as rotas da API estão em `http/prazos.http`, para a extensão REST Client do VS Code.
 
 Inspeção do ambiente:
 

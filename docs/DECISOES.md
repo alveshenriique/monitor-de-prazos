@@ -210,3 +210,113 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Decisão:** as regras do prazos-service que se aplicam a `domain` deixam de usar `allowEmptyShould`. No notificacao-service elas continuam com a tolerância, porque o domain dele ainda está vazio.
 - **Alternativa descartada:** manter a tolerância até o fim do projeto.
 - **Motivo:** com a tolerância, um nome de pacote errado faria a regra passar sem verificar nada. Ao validar a mudança, apareceu um detalhe: o Maven gera `package-info.class` para cada `package-info.java`, e o ArchUnit conta essas classes. Por isso uma regra sobre um pacote que só tem `package-info` não é considerada vazia.
+
+## Fase 3: Entrada e persistência
+
+### Reserva da chave de idempotência
+
+- **Decisão:** o caso de uso consulta a chave e, se ela já existe, devolve o prazo registrado sem recalcular. Se não existe, calcula o prazo e reserva a chave com `INSERT ... ON CONFLICT (chave) DO NOTHING`. Se a reserva não insere nada, outra requisição com a mesma chave venceu a corrida, e o caso de uso relê e devolve o prazo dela na mesma transação. Só quem reserva grava o prazo e o evento.
+- **Alternativa descartada:** um `INSERT` simples que trata a violação de unicidade, ou um bloqueio pessimista sobre a chave.
+- **Motivo:** no Postgres uma violação de unicidade aborta a transação inteira, e o caso de uso não conseguiria mais ler o prazo vencedor. Com `ON CONFLICT` o Postgres espera a transação concorrente terminar e a transação atual continua válida. Um teste de integração dispara 8 requisições simultâneas com a mesma chave e confere uma resposta 201, sete respostas 200 com o mesmo id e uma única linha em cada tabela.
+
+### Chave estrangeira adiada
+
+- **Decisão:** `chaves_idempotencia.prazo_id` referencia `prazos.id` com `DEFERRABLE INITIALLY DEFERRED`.
+- **Alternativa descartada:** gravar o prazo antes de reservar a chave.
+- **Motivo:** a reserva precisa vir antes de qualquer outra gravação para decidir quem venceu a corrida. Com a verificação no commit, a integridade continua garantida sem impor ordem às gravações da transação.
+
+### Uma tabela para Idempotency-Key e eventId
+
+- **Decisão:** o cabeçalho `Idempotency-Key` da API e o `eventId` do Kafka usam a mesma tabela `chaves_idempotencia`. Ela é a tabela de eventos processados da seção 6 do planejamento.
+- **Alternativa descartada:** uma tabela de eventos processados separada, ou um prefixo por canal na chave.
+- **Motivo:** nos dois canais a chave identifica o mesmo pedido de registro, e um único mecanismo de idempotência fica mais simples de testar. Um cliente que reaproveita o mesmo identificador nos dois canais está pedindo o mesmo registro.
+
+### Chave repetida com corpo diferente
+
+- **Decisão:** uma chave já processada devolve o prazo original mesmo que o corpo da nova requisição seja diferente.
+- **Alternativa descartada:** guardar um hash do corpo e responder com erro quando a chave se repete com outro corpo.
+- **Motivo:** o pedido da fase é devolver o prazo existente sem recalcular. A comparação do corpo fica registrada como evolução possível.
+
+### Janela de busca das suspensões
+
+- **Decisão:** o caso de uso busca as suspensões que se sobrepõem ao período entre a disponibilização e a disponibilização somada ao dobro do prazo e a 45 dias. Se o vencimento calculado passa do fim da janela, a janela vai até o vencimento somado a 45 dias e o cálculo se repete.
+- **Alternativa descartada:** carregar todas as suspensões a cada cálculo.
+- **Motivo:** a lista de suspensões cresce com o tempo, e o cálculo só precisa das que podem afetar o prazo. A folga de 45 dias cobre o recesso de 32 dias. A repetição garante que uma suspensão longa não esconda outra fora da primeira janela, e há um teste unitário para esse caso.
+
+### Suspensão nova não recalcula prazos
+
+- **Decisão:** uma suspensão cadastrada vale só para os prazos calculados depois do cadastro.
+- **Alternativa descartada:** recalcular os prazos afetados e emitir eventos de correção.
+- **Motivo:** o prazo registrado já gerou um PrazoCalculado. Corrigi-lo exige um evento novo e regras de notificação que ainda não existem. A API documenta esse comportamento.
+
+### Instantes em milissegundos
+
+- **Decisão:** `registradoEm` e `cadastradaEm` vêm de um `Clock` injetado e são truncados em milissegundos.
+- **Alternativa descartada:** `Instant.now()` com a precisão do sistema.
+- **Motivo:** o Postgres guarda microssegundos, e a JVM gera nanossegundos. Com o truncamento, a resposta repetida de uma chave e a consulta por id devolvem exatamente o mesmo corpo da primeira resposta. O `Clock` deixa os testes determinísticos.
+
+### Dias desconsiderados em jsonb
+
+- **Decisão:** a lista de dias desconsiderados fica numa coluna `jsonb` de `prazos`, num formato próprio da tabela, convertido explicitamente pelo `PrazoMapper`.
+- **Alternativa descartada:** uma tabela filha com uma linha por dia.
+- **Motivo:** a lista é sempre lida e gravada junto com o prazo e nunca é consultada sozinha. O formato próprio evita que uma mudança nos tipos do domínio altere o que já está gravado.
+
+### Entidades JPA separadas do domínio
+
+- **Decisão:** as entidades ficam em `adapter.out.persistence`, visíveis só no pacote, e implementam `Persistable` para que o `save` de um id novo faça só o `INSERT`.
+- **Alternativa descartada:** anotar os records do domínio com JPA, ou deixar o Spring Data descobrir se a entidade é nova.
+- **Motivo:** o domínio não pode importar nada fora de `java.*`. Com id atribuído pela aplicação, o Spring Data trataria toda entidade como existente e faria um `SELECT` antes de cada `INSERT`.
+
+### Outbox sem que a aplicação saiba
+
+- **Decisão:** a aplicação registra um `EventoDeIntegracao` pela porta `RegistroDeEventos`. O adaptador grava o evento na tabela `outbox`. Cada linha guarda só o payload, e o relay da fase 4 monta o envelope a partir das colunas. A coluna `versao_evento`, além das pedidas, guarda o `eventVersion`.
+- **Alternativa descartada:** guardar o envelope inteiro na coluna `payload`, ou a aplicação conhecer a outbox.
+- **Motivo:** o caso de uso só declara que um fato aconteceu, sem saber como ele chega ao Kafka. Sem a coluna de versão, o relay não teria como preencher o `eventVersion` do envelope. Com o envelope montado na publicação, as colunas não repetem dados do payload.
+
+### Problem Details próprios
+
+- **Decisão:** um `@RestControllerAdvice` que estende `ResponseEntityExceptionHandler` responde em Problem Details da RFC 9457, com `type` no formato `urn:monitor-de-prazos:problema:<codigo>`, mensagens em português e `instance` com o caminho da requisição. Requisição malformada, campo ausente, parâmetro inválido e `Idempotency-Key` ausente geram 400. Exceção de domínio gera 422, escolhida por um `switch` sobre a exceção selada. Prazo inexistente gera 404.
+- **Alternativa descartada:** a propriedade `spring.mvc.problemdetails.enabled`, e o `required` padrão de `@RequestHeader`.
+- **Motivo:** o tratador do Spring Boot só traduz exceções do Spring MVC, com textos em inglês e `type` igual a `about:blank`, e ele é desligado quando a aplicação define o seu. O cabeçalho é lido como opcional e validado no controller para que a falta dele tenha o mesmo formato de erro das demais.
+
+### springdoc-openapi
+
+- **Decisão:** `springdoc-openapi-starter-webmvc-ui` 3.2.1, com a documentação em `/v3/api-docs` e o Swagger UI em `/swagger-ui.html`.
+- **Alternativa descartada:** escrever o documento OpenAPI à mão, ou seguir sem documentação.
+- **Motivo:** a linha 3 do springdoc é a que suporta o Spring Boot 4, e as notas da versão 3.2.1 indicam compatibilidade com o 4.2. A dependência está fora da stack do planejamento, e o pedido da fase autoriza o seu uso. O documento é gerado a partir dos controllers e não se desatualiza.
+
+### Leitura manual da mensagem Kafka
+
+- **Decisão:** o consumidor recebe chave e valor como texto e um parser próprio lê o envelope e o payload. Qualquer desvio do contrato vira `MensagemInvalidaException`.
+- **Alternativa descartada:** o `JsonDeserializer` do Spring Kafka com `ErrorHandlingDeserializer` e um record tipado.
+- **Motivo:** o parser separa com clareza o que é mensagem malformada do que é violação de regra de negócio, e a DLT recebe o valor original como chegou. O contrato fica testado num teste unitário, sem Kafka.
+
+### Classificação das falhas do consumidor
+
+- **Decisão:** `DefaultErrorHandler` com `ExponentialBackOffWithMaxRetries` e `DeadLetterPublishingRecoverer`. `MensagemInvalidaException` e `DominioException` não são retentadas. Qualquer outra exceção é transitória. Tentativas, intervalo inicial e intervalo máximo são configuráveis por variáveis de ambiente, com 4 tentativas, 1 segundo e 10 segundos por padrão.
+- **Alternativa descartada:** retry não bloqueante com tópicos de retry.
+- **Motivo:** o retry bloqueante preserva a ordem das mensagens de um mesmo processo dentro da partição e não exige tópicos extras além dos criados pela infraestrutura.
+
+### Partição na DLT pela chave
+
+- **Decisão:** o recoverer envia para `<tópico>.dlt` sem fixar a partição, e o produtor escolhe a partição pela chave.
+- **Alternativa descartada:** fixar a mesma partição do registro de origem, que é o padrão do Spring Kafka.
+- **Motivo:** com o mesmo número de partições e o particionador padrão, a chave leva a mensagem à mesma partição de origem, como prevê a decisão da fase 1. Se um dia as contagens divergirem, o envio para a DLT continua funcionando.
+
+### Grupo do consumidor e confirmação de offset
+
+- **Decisão:** o grupo vem de `spring.kafka.consumer.group-id`, com valor `prazos-service`. O `@KafkaListener` usa `idIsGroup = false`. O offset é confirmado registro a registro, com `ack-mode: record` e `enable-auto-commit: false`.
+- **Alternativa descartada:** o comportamento padrão do `@KafkaListener`, em que o `id` vira o grupo.
+- **Motivo:** o teste de integração que espera a confirmação do offset mostrou que, com o `id` definido, o grupo passava a ser `publicacoes-recebidas`. A confirmação por registro garante que o offset só avança depois do processamento ou do envio para a DLT.
+
+### Testes de integração com contexto compartilhado
+
+- **Decisão:** os testes de integração estendem `TesteDeIntegracao`, que concentra a configuração do Spring e o retry encurtado. Cada teste usa números de processo próprios e espera o grupo confirmar o offset para saber que uma mensagem foi consumida. A falha transitória é simulada por um decorador do caso de uso real, `FalhasControladas`, que conta as chamadas e falha um número programado de vezes.
+- **Alternativa descartada:** um contexto por classe de teste, e mocks do caso de uso com Mockito.
+- **Motivo:** um único contexto sobe Kafka e Postgres uma vez para todas as classes. O decorador segue a regra de testes sem Mockito e prova pelo número de chamadas que a regra de negócio não é retentada e que a falha transitória é.
+
+### ArchUnit sem pacote vazio em application e adapter
+
+- **Decisão:** nenhuma regra do `ArquiteturaTest` do prazos-service usa mais `allowEmptyShould`. No notificacao-service a tolerância continua.
+- **Alternativa descartada:** manter a tolerância até o fim do projeto.
+- **Motivo:** as camadas `application` e `adapter` do prazos-service agora têm classes, e a tolerância só esconderia um nome de pacote errado.

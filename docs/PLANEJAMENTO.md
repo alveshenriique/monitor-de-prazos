@@ -54,6 +54,7 @@ flowchart LR
     NS --> DB2[(Postgres notificações)]
     NS -->|SSE| WEB
     K2 -.falha após retries.-> DLT[(prazos.calculados.dlt)]
+    K1 -.inválida ou falha após retries.-> DLT1[(publicacoes.recebidas.dlt)]
 ```
 
 ### Estrutura hexagonal de cada serviço
@@ -111,10 +112,13 @@ Envelope comum em JSON:
 | Tópico | Evento | Chave | Produtor | Consumidor |
 |---|---|---|---|---|
 | `publicacoes.recebidas` | PublicacaoRecebida | número do processo | simulador | prazos-service |
+| `publicacoes.recebidas.dlt` | mesmo evento | mesma chave | tratamento de erro do prazos-service | inspeção manual |
 | `prazos.calculados` | PrazoCalculado | número do processo | prazos-service via outbox | notificacao-service |
 | `prazos.calculados.dlt` | mesmo evento | mesma chave | retry do consumidor | inspeção manual |
 
 A chave por número do processo garante a ordem dos eventos de um mesmo processo.
+
+Mensagem malformada ou com violação de regra de negócio vai direto para a DLT do tópico, sem retry. Falha transitória tem retry com backoff exponencial e, esgotadas as tentativas, vai para a DLT. Os contratos de cada evento estão em `docs/EVENTOS.md`.
 
 ## 6. Garantias de confiabilidade
 
