@@ -15,6 +15,7 @@ Este arquivo e `docs/PLANEJAMENTO.md` prevalecem sobre qualquer skill em `.claud
 ## Forma de trabalho
 
 - Trabalhe uma fase por vez, numa branch `feat/fase-N-nome`.
+- No início de cada fase, antes de criar a branch nova: git checkout main, git pull, git fetch --prune e apague as branches locais já mescladas na main com git branch -d. Se alguma branch local tiver commits que não estão na main, não apague e avise no resumo. Só então crie a branch da fase a partir da main atualizada.
 - Execute você mesmo build, testes e validações. Não peça ao usuário para rodar comandos de validação.
 - Ao terminar a fase, pare e entregue um resumo: o que foi feito, como foi validado e decisões tomadas.
 - Ao final de cada fase, depois de `mvn verify` verde nos dois serviços, faça push da branch da fase com `git push -u origin <branch>`.
