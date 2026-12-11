@@ -8,10 +8,14 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.PackageMatcher;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.library.dependencies.SliceAssignment;
+import com.tngtech.archunit.library.dependencies.SliceIdentifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
@@ -45,9 +49,47 @@ class ArquiteturaTest {
                     type(Propagation.class),
                     type(Isolation.class)));
 
+    /**
+     * Única exceção à divisão entre adaptadores de entrada e de saída: o SSE recebe a inscrição do cliente e
+     * envia os prazos novos pela mesma conexão, então rota e envio ficam no mesmo adaptador. Os motivos estão
+     * em docs/DECISOES.md.
+     */
+    private static final String ADAPTER_SSE = BASE + ".adapter.sse..";
+
+    /**
+     * Cada adaptador é uma fatia: {@code adapter.in.<nome>}, {@code adapter.out.<nome>} ou {@code adapter.sse}.
+     */
+    private static final SliceAssignment ADAPTADORES = new SliceAssignment() {
+
+        private final PackageMatcher entradaOuSaida = PackageMatcher.of(BASE + ".adapter.(*).(*)..");
+        private final PackageMatcher sse = PackageMatcher.of(ADAPTER_SSE);
+
+        @Override
+        public SliceIdentifier getIdentifierOf(JavaClass javaClass) {
+            String pacote = javaClass.getPackageName();
+            if (sse.matches(pacote)) {
+                return SliceIdentifier.of("sse");
+            }
+            return entradaOuSaida.match(pacote)
+                    .map(grupos -> SliceIdentifier.of(grupos.getGroup(1), grupos.getGroup(2)))
+                    .orElse(SliceIdentifier.ignore());
+        }
+
+        @Override
+        public String getDescription() {
+            return "adaptadores em adapter.in.<nome>, adapter.out.<nome> e adapter.sse";
+        }
+    };
+
+    @ArchTest
+    static final ArchRule adaptersFicamEmEntradaOuSaida = classes()
+            .that().resideInAPackage(ADAPTER)
+            .should().resideInAnyPackage(BASE + ".adapter.in.*..", BASE + ".adapter.out.*..", ADAPTER_SSE)
+            .because("adapter.sse é a única exceção, por ser adaptador de entrada e de saída");
+
     @ArchTest
     static final ArchRule adaptersNaoDependemUmDoOutro = slices()
-            .matching(BASE + ".adapter.(*).(*)..")
+            .assignedFrom(ADAPTADORES)
             .should().notDependOnEachOther();
 
     @ArchTest

@@ -1,4 +1,4 @@
-package com.monitordeprazos.notificacao.adapter.out.sse;
+package com.monitordeprazos.notificacao.adapter.sse;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

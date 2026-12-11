@@ -1,4 +1,4 @@
-package com.monitordeprazos.notificacao.adapter.out.sse;
+package com.monitordeprazos.notificacao.adapter.sse;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
