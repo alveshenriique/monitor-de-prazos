@@ -1,0 +1,125 @@
+# Requisições do prazos-service para a extensão REST Client do VS Code.
+# Suba o ambiente antes, conforme o CLAUDE.md. A documentação OpenAPI fica em {{baseUrl}}/swagger-ui.html.
+
+@baseUrl = http://localhost:8081
+@chave = 3f5d2c1a-8b7e-4a6f-9d0c-1e2b3a4c5d6e
+
+### Registra uma publicação. Responde 201 com Location na primeira vez.
+# @name registro
+POST {{baseUrl}}/api/publicacoes
+Content-Type: application/json
+Idempotency-Key: {{chave}}
+
+{
+  "numeroProcesso": "0001234-03.2026.8.26.0100",
+  "dataDisponibilizacao": "2026-03-09",
+  "prazoEmDias": 15
+}
+
+### Repete a mesma requisição com a mesma Idempotency-Key. Responde 200 com o mesmo corpo, sem recalcular.
+POST {{baseUrl}}/api/publicacoes
+Content-Type: application/json
+Idempotency-Key: {{chave}}
+
+{
+  "numeroProcesso": "0001234-03.2026.8.26.0100",
+  "dataDisponibilizacao": "2026-03-09",
+  "prazoEmDias": 15
+}
+
+### Consulta o prazo criado pelo id.
+GET {{baseUrl}}/api/prazos/{{registro.response.body.$.id}}
+
+### Lista os prazos em ordem de vencimento. A primeira página é a zero e o tamanho vai de 1 a 100.
+GET {{baseUrl}}/api/prazos?pagina=0&tamanho=20
+
+### Cadastra uma suspensão de prazo. Vale para os prazos calculados depois do cadastro.
+POST {{baseUrl}}/api/suspensoes
+Content-Type: application/json
+
+{
+  "inicio": "2026-04-08",
+  "fim": "2026-04-09",
+  "tipo": "SUSPENSAO_DE_PRAZO",
+  "motivo": "Portaria 12/2026 do TJSP"
+}
+
+### Cadastra um dia de expediente alterado, como uma indisponibilidade do sistema.
+POST {{baseUrl}}/api/suspensoes
+Content-Type: application/json
+
+{
+  "inicio": "2026-04-14",
+  "fim": "2026-04-14",
+  "tipo": "EXPEDIENTE_ALTERADO",
+  "motivo": "Indisponibilidade do PJe"
+}
+
+### Lista as suspensões em ordem de início.
+GET {{baseUrl}}/api/suspensoes
+
+### Registra uma publicação afetada pela suspensão cadastrada acima.
+POST {{baseUrl}}/api/publicacoes
+Content-Type: application/json
+Idempotency-Key: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+
+{
+  "numeroProcesso": "0001234-03.2026.8.26.0100",
+  "dataDisponibilizacao": "2026-04-06",
+  "prazoEmDias": 5
+}
+
+### Erro 400: sem o cabeçalho Idempotency-Key.
+POST {{baseUrl}}/api/publicacoes
+Content-Type: application/json
+
+{
+  "numeroProcesso": "0001234-03.2026.8.26.0100",
+  "dataDisponibilizacao": "2026-03-09",
+  "prazoEmDias": 15
+}
+
+### Erro 400: campo obrigatório ausente.
+POST {{baseUrl}}/api/publicacoes
+Content-Type: application/json
+Idempotency-Key: erro-campo-ausente
+
+{
+  "numeroProcesso": "0001234-03.2026.8.26.0100"
+}
+
+### Erro 422: número CNJ com dígito verificador inválido.
+POST {{baseUrl}}/api/publicacoes
+Content-Type: application/json
+Idempotency-Key: erro-cnj-invalido
+
+{
+  "numeroProcesso": "0001234-99.2026.8.26.0100",
+  "dataDisponibilizacao": "2026-03-09",
+  "prazoEmDias": 15
+}
+
+### Erro 422: prazo zero.
+POST {{baseUrl}}/api/publicacoes
+Content-Type: application/json
+Idempotency-Key: erro-prazo-zero
+
+{
+  "numeroProcesso": "0001234-03.2026.8.26.0100",
+  "dataDisponibilizacao": "2026-03-09",
+  "prazoEmDias": 0
+}
+
+### Erro 422: suspensão com fim antes do início.
+POST {{baseUrl}}/api/suspensoes
+Content-Type: application/json
+
+{
+  "inicio": "2026-04-09",
+  "fim": "2026-04-08",
+  "tipo": "SUSPENSAO_DE_PRAZO",
+  "motivo": "Período invertido"
+}
+
+### Erro 404: prazo inexistente.
+GET {{baseUrl}}/api/prazos/00000000-0000-0000-0000-000000000000
