@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { contarMotivos, montarDiasDoPrazo, montarMeses, type DatasDoPrazo } from './calendario'
+import { PRAZO_NO_RECESSO } from '../test/prazos'
+import {
+  contarMotivos,
+  montarDiasDoPrazo,
+  montarMeses,
+  montarPeriodos,
+  resumirPrazo,
+  rotuloDoPeriodo,
+  type DatasDoPrazo,
+} from './calendario'
 
 /** Prazo de 5 dias úteis disponibilizado em 6 de abril de 2026, com suspensão em 8 e 9 de abril. */
 const PRAZO_COM_SUSPENSAO: DatasDoPrazo = {
@@ -65,5 +74,56 @@ describe('dias do prazo', () => {
     expect(
       abril?.semanas.flat().find((celula) => celula?.data === '2026-04-20')?.doPrazo,
     ).toBeNull()
+  })
+})
+
+describe('períodos fora da contagem', () => {
+  it('junta o recesso, com os fins de semana e feriados do meio, numa faixa só', () => {
+    const periodos = montarPeriodos(montarDiasDoPrazo(PRAZO_NO_RECESSO))
+
+    expect(periodos).toEqual([
+      {
+        inicio: '2026-12-22',
+        fim: '2027-01-20',
+        motivo: 'RECESSO',
+        nome: 'Recesso forense',
+        quantidade: 30,
+      },
+    ])
+    expect(periodos.map(rotuloDoPeriodo)).toEqual(['Recesso forense, 22/12 a 20/01'])
+  })
+
+  it('não forma período com fim de semana sozinho nem com menos de três dias', () => {
+    expect(montarPeriodos(montarDiasDoPrazo(PRAZO_COM_SUSPENSAO))).toEqual([])
+  })
+})
+
+describe('frase que resume o prazo', () => {
+  it('conta os dias úteis e agrupa os dias que não contaram, do maior motivo ao menor', () => {
+    expect(resumirPrazo(montarDiasDoPrazo(PRAZO_NO_RECESSO))).toBe(
+      '5 dias úteis contados entre 21/01 e 27/01. Da disponibilização ao vencimento, 34 dias não ' +
+        'contaram: 20 de recesso, 12 de fim de semana e 2 feriados.',
+    )
+  })
+
+  it('usa o singular e avisa quando nenhum dia deixou de contar', () => {
+    expect(
+      resumirPrazo(
+        montarDiasDoPrazo({
+          dataDisponibilizacao: '2026-04-06',
+          dataPublicacao: '2026-04-07',
+          inicioContagem: '2026-04-08',
+          vencimento: '2026-04-08',
+          diasDesconsiderados: [],
+        }),
+      ),
+    ).toBe('1 dia útil contado em 08/04. Nenhum dia deixou de contar.')
+  })
+
+  it('escreve a suspensão de prazo pelo nome', () => {
+    expect(resumirPrazo(montarDiasDoPrazo(PRAZO_COM_SUSPENSAO))).toBe(
+      '5 dias úteis contados entre 10/04 e 16/04. Da disponibilização ao vencimento, 4 dias não ' +
+        'contaram: 2 de suspensão de prazo e 2 de fim de semana.',
+    )
   })
 })
