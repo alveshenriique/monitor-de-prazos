@@ -55,6 +55,10 @@ class PrazoMonitoradoTest {
         assertThatThrownBy(() -> new PrazoMonitorado(PRAZO_ID, " ", LocalDate.of(2026, 3, 10),
                 LocalDate.of(2026, 3, 11), LocalDate.of(2026, 3, 31), 15, List.of()))
                 .isInstanceOf(PrazoMonitoradoInvalidoException.class);
+        assertThatThrownBy(() -> new PrazoMonitorado(PRAZO_ID, "00000010220268260100", LocalDate.of(2026, 3, 10),
+                LocalDate.of(2026, 3, 11), LocalDate.of(2026, 3, 31), 15, List.of()))
+                .isInstanceOf(PrazoMonitoradoInvalidoException.class)
+                .hasMessageContaining("formato CNJ");
         assertThatThrownBy(() -> new DiaDesconsiderado(LocalDate.of(2026, 3, 14), "", "Sábado"))
                 .isInstanceOf(PrazoMonitoradoInvalidoException.class);
     }

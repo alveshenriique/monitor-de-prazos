@@ -3,6 +3,7 @@ package com.monitordeprazos.notificacao.domain.model;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Prazo calculado pelo prazos-service e acompanhado por este serviço até o vencimento.
@@ -16,12 +17,19 @@ public record PrazoMonitorado(
         int diasUteis,
         List<DiaDesconsiderado> diasDesconsiderados) {
 
+    /**
+     * Formato CNJ com máscara. O dígito verificador é validado pelo prazos-service, dono do número.
+     */
+    private static final Pattern FORMATO_CNJ = Pattern.compile("\\d{7}-\\d{2}\\.\\d{4}\\.\\d\\.\\d{2}\\.\\d{4}");
+
     public PrazoMonitorado {
         if (prazoId == null) {
             throw new PrazoMonitoradoInvalidoException("O identificador do prazo é obrigatório.");
         }
-        if (numeroProcesso == null || numeroProcesso.isBlank()) {
-            throw new PrazoMonitoradoInvalidoException("O número do processo é obrigatório.");
+        if (numeroProcesso == null || !FORMATO_CNJ.matcher(numeroProcesso).matches()) {
+            throw new PrazoMonitoradoInvalidoException(
+                    "O número do processo deve estar no formato CNJ NNNNNNN-DD.AAAA.J.TR.OOOO: %s."
+                            .formatted(numeroProcesso));
         }
         if (dataPublicacao == null || inicioContagem == null || vencimento == null) {
             throw new PrazoMonitoradoInvalidoException("Publicação, início da contagem e vencimento são obrigatórios.");
