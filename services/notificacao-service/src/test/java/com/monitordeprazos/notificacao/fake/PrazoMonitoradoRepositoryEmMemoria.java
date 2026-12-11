@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -31,9 +32,13 @@ public class PrazoMonitoradoRepositoryEmMemoria implements PrazoMonitoradoReposi
     }
 
     @Override
-    public Pagina<PrazoMonitorado> listarPorVencimento(FaixaDeVencimento faixa, PaginaSolicitada pagina) {
+    public Pagina<PrazoMonitorado> listarPorVencimento(
+            FaixaDeVencimento faixa, Optional<String> digitosDoProcesso, PaginaSolicitada pagina) {
         List<PrazoMonitorado> filtrados = prazos.values().stream()
                 .filter(prazo -> faixa.contem(prazo.vencimento()))
+                .filter(prazo -> digitosDoProcesso
+                        .map(digitos -> prazo.numeroProcesso().replaceAll("[.-]", "").contains(digitos))
+                        .orElse(true))
                 .sorted(Comparator.comparing(PrazoMonitorado::vencimento).thenComparing(PrazoMonitorado::prazoId))
                 .toList();
         List<PrazoMonitorado> itens = filtrados.stream()

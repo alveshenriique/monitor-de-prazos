@@ -16,6 +16,15 @@ GET {{baseUrl}}/api/prazos-monitorados?urgencia=CRITICO
 ### Só os prazos já vencidos.
 GET {{baseUrl}}/api/prazos-monitorados?urgencia=VENCIDO
 
+### Busca pelo número do processo, com ou sem pontos e traços. Aceita um trecho do número.
+GET {{baseUrl}}/api/prazos-monitorados?processo=0001234-03.2026
+
+### Combina a busca com o filtro por urgência.
+GET {{baseUrl}}/api/prazos-monitorados?processo=0001234032026&urgencia=NORMAL
+
+### Erro 400: busca com letras.
+GET {{baseUrl}}/api/prazos-monitorados?processo=12ab
+
 ### Erro 400: urgência desconhecida.
 GET {{baseUrl}}/api/prazos-monitorados?urgencia=URGENTE
 
