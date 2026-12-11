@@ -1,58 +1,60 @@
-@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/ibm-plex-sans/wght.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
 
 /*
- * Paleta da agenda de controladoria: papel frio, tinta azul-marinho e caneta esferográfica azul para o que
- * é interativo. As urgências usam tintas de carimbo, sempre acompanhadas do nome.
+ * Base neutra em cinza frio e uma única cor de destaque, azul escuro, para o que é interativo e para os dias
+ * contados. Vermelho, laranja e âmbar só aparecem para chamar atenção a um prazo urgente; o prazo normal fica
+ * em cinza. Todos os pares de texto e fundo atendem ao contraste AA.
  */
 :root {
-  --papel: #f4f6f8;
-  --folha: #ffffff;
-  --tinta: #16233b;
-  --tinta-suave: #4b5a72;
-  --linha: #d6dde5;
-  --linha-forte: #a9b4c2;
-  --caneta: #2a4bd1;
-  --caneta-fundo: #e8edfc;
-  --marca-texto: #fff2a8;
+  --fundo: #f6f7f9;
+  --superficie: #ffffff;
+  --superficie-2: #f1f3f6;
+  --borda: #e3e6eb;
+  --borda-forte: #c9cfd8;
+  --texto: #161b26;
+  --texto-2: #4a5363;
+  --texto-3: #5f6878;
 
-  --urg-vencido: #8b1c2b;
-  --urg-vencido-fundo: #f7e4e6;
-  --urg-vence-hoje: #bd2a2e;
-  --urg-vence-hoje-fundo: #fbe8e7;
-  --urg-critico: #a8500c;
-  --urg-critico-fundo: #fcede0;
-  --urg-atencao: #7d6200;
-  --urg-atencao-fundo: #faf2d2;
-  --urg-normal: #2c6a56;
-  --urg-normal-fundo: #e3f0ea;
+  --destaque: #1e3a8a;
+  --destaque-forte: #172e6e;
+  --destaque-suave: #e9eef8;
+  --destaque-borda: #b9c6e6;
 
-  --motivo-fim-de-semana: #b9c2ce;
-  --motivo-feriado: #d9879a;
-  --motivo-recesso: #8d97d6;
-  --motivo-suspensao: #e0a15a;
-  --motivo-expediente: #6d7c93;
+  --vermelho: #b42318;
+  --vermelho-suave: #fef3f2;
+  --laranja: #b54708;
+  --laranja-suave: #fef6ee;
+  --ambar: #8a5a00;
+  --ambar-ponto: #d99a07;
+  --cinza-ponto: #9aa2af;
 
-  --fonte: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
-  /* Escala de tipos com razão de quarta justa, 4:3. */
+  --nao-contado: #eef0f3;
+  --dia-contado: #dde5f5;
+
+  --fonte: 'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, sans-serif;
+  --fonte-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
   --t-0: 0.75rem;
-  --t-1: 0.875rem;
-  --t-2: 1rem;
-  --t-3: 1.3125rem;
-  --t-4: 1.75rem;
-  --t-5: 2.375rem;
+  --t-1: 0.8125rem;
+  --t-2: 0.875rem;
+  --t-3: 1rem;
+  --t-4: 1.25rem;
+  --t-5: 1.625rem;
 
-  --raio-pequeno: 3px;
+  --raio-pequeno: 4px;
   --raio: 6px;
-  --raio-painel: 14px;
-  --sombra-painel: -24px 0 48px rgb(22 35 59 / 18%);
-  --foco: 0 0 0 3px var(--folha), 0 0 0 5px var(--caneta);
+  --raio-grande: 10px;
+  --sombra-painel: 0 0 0 1px rgb(22 27 38 / 6%), -16px 0 40px rgb(22 27 38 / 12%);
+  --foco: 0 0 0 2px var(--superficie), 0 0 0 4px var(--destaque);
 
   color-scheme: light;
   font-family: var(--fonte);
   font-size: 100%;
   line-height: 1.5;
-  color: var(--tinta);
-  background: var(--papel);
+  color: var(--texto);
+  background: var(--fundo);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -68,6 +70,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100dvh;
+  font-size: var(--t-2);
 }
 
 h1,
@@ -79,6 +82,13 @@ ul,
 dl,
 dd {
   margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 ol,
@@ -106,6 +116,13 @@ button {
 
 .numeros {
   font-variant-numeric: tabular-nums;
+}
+
+/* Números de processo e datas, em que cada algarismo tem a mesma largura. */
+.mono {
+  font-family: var(--fonte-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
 .visualmente-oculto {
