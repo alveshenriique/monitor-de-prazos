@@ -68,15 +68,89 @@ Com o Kafka fora do ar, as publicações continuam sendo aceitas e os eventos es
 
 ## Como rodar
 
-Precisa de Docker. Na raiz do repositório:
+### Pré-requisitos
+
+- Docker com o Compose v2, o comando `docker compose`. Confira com `docker compose version`.
+- Git.
+
+Java, Maven e Node não são necessários para rodar. Os Dockerfiles compilam os serviços numa imagem com o JDK 21 e o Maven Wrapper e o painel numa imagem com o Node 24, então tudo é instalado dentro dos contêineres. Eles só são necessários para desenvolver, como explica a seção Para desenvolver.
+
+### Passo a passo
 
 ```bash
-git config core.hooksPath .githooks
+git clone https://github.com/alveshenriique/monitor-de-prazos.git
+cd monitor-de-prazos
 cp infra/.env.example infra/.env
 docker compose -f infra/docker-compose.yml --env-file infra/.env up -d --build --wait
 ```
 
-O painel abre em `http://localhost:3000`. A documentação das APIs fica em `http://localhost:8081/swagger-ui.html` e `http://localhost:8082/swagger-ui.html`, e o Kafka UI em `http://localhost:8080`.
+O `--wait` só devolve o terminal quando os contêineres estão saudáveis: Kafka, Kafka UI, Postgres, os dois serviços e o painel. Um contêiner auxiliar cria os tópicos e termina logo depois. Para acompanhar o estado:
+
+```bash
+docker compose -f infra/docker-compose.yml --env-file infra/.env ps
+```
+
+O `infra/.env` traz apenas valores de desenvolvimento local e não é versionado.
+
+### Endereços
+
+| O quê | Endereço |
+|---|---|
+| Painel | `http://localhost:3000` |
+| Swagger do prazos-service | `http://localhost:8081/swagger-ui.html` |
+| Swagger do notificacao-service | `http://localhost:8082/swagger-ui.html` |
+| Kafka UI | `http://localhost:8080` |
+
+O Kafka fica em `localhost:9094` e o Postgres em `localhost:5433`, para ferramentas da máquina.
+
+### Dados de exemplo
+
+O ambiente sobe vazio. Há dois jeitos de criar prazos:
+
+- **Formulário do painel:** o botão Simular publicação registra uma intimação pela API do prazos-service. O botão Gerar número válido preenche um número de processo com o dígito verificador correto.
+- **Script simulador:** `scripts/simular-publicacoes.sh 10` envia dez publicações ao tópico `publicacoes.recebidas` pelo Kafka do Compose, sem nada instalado além do Docker.
+
+Os prazos aparecem na lista ao vivo, marcados como novos.
+
+### Desligar e limpar
+
+```bash
+docker compose -f infra/docker-compose.yml --env-file infra/.env down
+docker compose -f infra/docker-compose.yml --env-file infra/.env down -v
+```
+
+O primeiro comando para e remove os contêineres e mantém os dados do Postgres. O segundo apaga também o volume do banco. Para apagar também as imagens usadas pelo ambiente, as construídas e as baixadas, acrescente `--rmi all` ao `down -v`.
+
+### Problemas comuns
+
+- **Porta ocupada:** o Compose falha com `port is already allocated` quando outro programa usa uma das portas. Troque a porta no `infra/.env`, nas variáveis que terminam em `_PORTA`, e suba de novo. O Postgres usa a 5433 do host em vez da 5432 de propósito, porque é comum haver um Postgres instalado na máquina ocupando a 5432. Ao trocar a porta de um serviço, o painel é construído com o endereço novo. Ao trocar a `WEB_PORTA`, acrescente o endereço novo do painel em `CORS_ORIGENS_PERMITIDAS`.
+- **Memória:** com o ambiente no ar, os contêineres usam cerca de 1,5 GB, e o build dos serviços usa mais. Reserve pelo menos 4 GB de memória para o Docker. No Docker Desktop, o ajuste fica em Settings, Resources.
+- **Primeira subida lenta:** a primeira vez baixa as imagens do Kafka, do Postgres, do Kafka UI, do JDK, do Node e do nginx e as dependências do Maven e do npm, e pode levar alguns minutos conforme a conexão. Nas seguintes, com o cache do Docker, o ambiente fica saudável em pouco mais de um minuto.
+
+### Para desenvolver
+
+Depois de clonar, ative os hooks do repositório, que tiram rodapés de ferramenta das mensagens de commit:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Os testes dos serviços precisam de Java 21 e de Docker, que o Testcontainers usa para subir Kafka e Postgres reais. O Maven vem pelo wrapper. Em `services/prazos-service` ou `services/notificacao-service`:
+
+```bash
+./mvnw verify
+./mvnw test -Dtest=ArquiteturaTest
+```
+
+O painel precisa de Node 24. Em `web`:
+
+```bash
+npm ci
+npm run lint && npm run typecheck && npm test && npm run build
+npm run dev
+```
+
+O `npm run dev` abre o painel em `http://localhost:5173`, usando os serviços do Compose. Detalhes em [web/README.md](web/README.md).
 
 ## Roteiro de demonstração
 
@@ -92,7 +166,16 @@ O painel abre em `http://localhost:3000`. A documentação das APIs fica em `htt
    Enquanto o broker está fora, `http://localhost:8081/actuator/metrics/prazos.outbox.pendentes` mostra os eventos que esperam na outbox.
 4. **Reenviar uma mensagem:** `scripts/simular-publicacoes.sh --reenviar` manda de novo a última mensagem, com o mesmo `eventId`. O log do prazos-service registra que o evento já foi processado, e a lista do painel não ganha uma linha nova.
 
-Os arquivos [http/prazos.http](http/prazos.http) e [http/notificacao.http](http/notificacao.http) têm exemplos de todas as rotas para o REST Client do VS Code. Os GIFs deste README são gravados por [scripts/gravar-demo.sh](scripts/gravar-demo.sh).
+Os arquivos [http/prazos.http](http/prazos.http) e [http/notificacao.http](http/notificacao.http) têm exemplos de todas as rotas para o REST Client do VS Code.
+
+## Scripts
+
+- [scripts/simular-publicacoes.sh](scripts/simular-publicacoes.sh): envia publicações válidas pelo Kafka, ou reenvia a última com o mesmo `eventId` usando `--reenviar`.
+- [scripts/gravar-demo.sh](scripts/gravar-demo.sh): grava os GIFs deste README com Playwright e ffmpeg.
+
+> **Atenção:** o `gravar-demo.sh` recria o ambiente com `docker compose down -v` no começo e no fim, o que apaga todos os dados locais do Postgres. Não rode com dados que você queira manter.
+
+Detalhes em [scripts/README.md](scripts/README.md).
 
 ## Testes
 
