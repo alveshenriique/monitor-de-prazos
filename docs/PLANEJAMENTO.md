@@ -36,17 +36,17 @@ Recebe publicações por dois adaptadores de entrada, ambos chamando o mesmo cas
 Calcula o prazo, grava o prazo e o evento na tabela outbox na mesma transação e um relay publica o evento no Kafka.
 
 **notificacao-service**
-Consome `prazos.calculados` de forma idempotente pelo `eventId`, guarda o prazo monitorado e envia cada prazo novo ao painel via Server-Sent Events, só depois do commit. Expõe a lista dos prazos monitorados em ordem de vencimento, com a urgência calculada em dias corridos e filtro por urgência.
+Consome `prazos.calculados` de forma idempotente pelo `eventId`, guarda o prazo monitorado e envia cada prazo novo ao painel via Server-Sent Events, só depois do commit. Expõe a lista dos prazos monitorados em ordem de vencimento, com a urgência calculada em dias corridos, filtro por urgência e busca pelo número do processo.
 
 **web**
-Painel React que lista os prazos, destaca os mais urgentes e recebe atualizações ao vivo.
+Painel React que lista os prazos, destaca os mais urgentes e recebe atualizações ao vivo. O detalhe de cada prazo, com a linha do tempo e o calendário dos dias contados, vem do prazos-service. Servido por nginx na porta 3000 do Compose.
 
 ### Fluxo
 
 ```mermaid
 flowchart LR
     SIM[Script simulador] -->|publicacoes.recebidas| K1[(Kafka)]
-    WEB[Painel React] -->|POST /api/publicacoes| PS
+    WEB[Painel React] -->|POST /api/publicacoes e GET /api/prazos/id| PS
     K1 --> PS[prazos-service]
     PS -->|mesma transação| DB1[(Postgres prazos + outbox)]
     DB1 -->|relay| K2[(Kafka prazos.calculados)]
@@ -132,7 +132,7 @@ Mensagem malformada ou com violação de regra de negócio vai direto para a DLT
 
 O relay da outbox trava lotes de linhas pendentes com `FOR UPDATE SKIP LOCKED`, publica cada uma com a chave do processo, espera a confirmação do broker e só então marca a linha como publicada, na mesma transação. Uma falha gera nova tentativa com backoff exponencial e, esgotado o limite, a linha vira falha definitiva sem travar as demais. Um evento só sai depois que o anterior do mesmo processo foi publicado ou falhou de vez. A entrega é pelo menos uma vez, e o consumidor descarta duplicatas pelo `eventId`. Pendências e falhas aparecem em métricas e num health indicator do Actuator. Os detalhes estão em `docs/EVENTOS.md`.
 
-O notificacao-service registra o `eventId` e grava o prazo monitorado na mesma transação, então uma cópia repetida é descartada e uma falha no meio desfaz os dois. O envio pelo SSE é agendado para depois do commit. As conexões SSE ficam na memória de uma única instância; ao reconectar, o painel busca a lista pela API. Os detalhes estão em `docs/EVENTOS.md` e `docs/DECISOES.md`.
+O notificacao-service registra o `eventId` e grava o prazo monitorado na mesma transação, então uma cópia repetida é descartada e uma falha no meio desfaz os dois. O envio pelo SSE é agendado para depois do commit e sai por uma fila limitada de cada cliente, esvaziada num executor próprio, então um cliente lento nunca segura o consumo do Kafka. As conexões SSE ficam na memória de uma única instância; ao reconectar, o painel busca a lista pela API. Os detalhes estão em `docs/EVENTOS.md` e `docs/DECISOES.md`.
 
 ## 7. Fases
 
