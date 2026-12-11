@@ -29,10 +29,11 @@ export function errosDoProblema(erro: unknown): ErrosDoFormulario {
     campos.numeroProcesso = erro.message
   }
   const algumCampo = Object.keys(campos).length > 0
+  // O título do Problem Details é técnico, como Regra de negócio violada; o detalhe e os campos explicam.
   const titulo =
     erro.status === 0
       ? 'Sem conexão com o prazos-service'
-      : (erro.problema?.title ?? 'A publicação não foi registrada')
+      : 'Não foi possível registrar a publicação'
   return {
     geral: {
       titulo,

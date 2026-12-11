@@ -49,7 +49,8 @@ describe('formulário Simular publicação', () => {
     expect(campo).toHaveAccessibleDescription(
       'O dígito verificador do número 0001234-04.2026.8.26.0100 não confere.',
     )
-    expect(screen.getByRole('alert')).toHaveTextContent('Regra de negócio violada')
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível registrar a publicação')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Regra de negócio violada')
     expect(screen.getByRole('alert')).toHaveTextContent('Corrija os campos marcados')
 
     const [url, init] = fetch.mock.calls[0] ?? []
