@@ -94,6 +94,7 @@ services:
       DB_USER: ${PRAZOS_DB_USER}
       DB_PASSWORD: ${PRAZOS_DB_PASSWORD}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      CORS_ORIGENS_PERMITIDAS: ${CORS_ORIGENS_PERMITIDAS:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -121,6 +122,8 @@ services:
       DB_USER: ${NOTIFICACAO_DB_USER}
       DB_PASSWORD: ${NOTIFICACAO_DB_PASSWORD}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      CORS_ORIGENS_PERMITIDAS: ${CORS_ORIGENS_PERMITIDAS:-}
+      FUSO_HORARIO: ${FUSO_HORARIO:-America/Sao_Paulo}
     depends_on:
       postgres:
         condition: service_healthy
