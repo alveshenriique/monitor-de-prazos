@@ -40,6 +40,10 @@
   color: var(--tinta-suave);
 }
 
+.situacao:empty {
+  min-height: 0;
+}
+
 .atualizando {
   font-size: var(--t-0);
 }

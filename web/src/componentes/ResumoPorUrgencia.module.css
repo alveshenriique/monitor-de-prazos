@@ -88,22 +88,18 @@
   color: var(--tinta);
 }
 
+/* No celular as cinco contagens continuam lado a lado, mais compactas, sem rolagem lateral. */
 @media (width < 40rem) {
-  .regua {
-    grid-template-columns: repeat(5, minmax(5.5rem, 1fr));
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-  }
-
-  .regua > li {
-    scroll-snap-align: start;
-  }
-
   .contagem {
-    padding: 0.75rem 0.75rem 0.875rem;
+    padding: 0.625rem 0.5rem 0.75rem;
   }
 
   .numero {
     font-size: var(--t-4);
+  }
+
+  .rotulo {
+    font-size: var(--t-0);
+    line-height: 1.2;
   }
 }

@@ -76,23 +76,34 @@
 
 /* O prazo recém-chegado ganha um traço de marca-texto que se apaga devagar. */
 .item[data-novo] .linha {
+  isolation: isolate;
+}
+
+/* O marca-texto passa atrás do conteúdo, que fica legível do começo ao fim da animação. */
+.item[data-novo] .linha::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--marca-texto);
+  pointer-events: none;
   animation: marcaTexto 4s ease-out both;
 }
 
 @keyframes marcaTexto {
   0% {
-    background: var(--marca-texto);
     clip-path: inset(0 100% 0 0);
+    opacity: 1;
   }
 
   12% {
-    background: var(--marca-texto);
     clip-path: inset(0 0 0 0);
+    opacity: 1;
   }
 
   100% {
-    background: transparent;
     clip-path: inset(0 0 0 0);
+    opacity: 0;
   }
 }
 
