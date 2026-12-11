@@ -4,19 +4,22 @@
   z-index: 10;
   display: flex;
   justify-content: flex-end;
-  background: rgb(22 35 59 / 28%);
+  background: rgb(22 27 38 / 32%);
   animation: aparecer 160ms ease-out;
 }
 
 .painel {
   display: flex;
   flex-direction: column;
-  width: min(100%, 38rem);
+  width: min(100%, 46rem);
   height: 100%;
-  border-radius: var(--raio-painel) 0 0 var(--raio-painel);
-  background: var(--folha);
+  background: var(--superficie);
   box-shadow: var(--sombra-painel);
-  animation: deslizar 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: deslizar 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.painel[data-largura='estreita'] {
+  width: min(100%, 34rem);
 }
 
 .painel:focus-visible {
@@ -28,19 +31,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--linha);
+  padding: 0.875rem 1.5rem;
+  border-bottom: 1px solid var(--borda);
 }
 
 .titulo {
   font-size: var(--t-3);
-  font-stretch: 85%;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .conteudo {
   flex: 1;
-  padding: 1.25rem 1.5rem 2rem;
+  padding: 1.5rem 1.5rem 2.5rem;
   overflow-y: auto;
 }
 
@@ -52,18 +54,23 @@
 
 @keyframes deslizar {
   from {
-    transform: translateX(2.5rem);
+    transform: translateX(2rem);
     opacity: 0;
   }
 }
 
-@media (width < 40rem) {
-  .painel {
-    border-radius: 0;
+/* No celular o painel ocupa a tela inteira. */
+@media (width < 44rem) {
+  .painel,
+  .painel[data-largura='estreita'] {
+    width: 100%;
   }
 
-  .topo,
+  .topo {
+    padding: 0.75rem 1rem;
+  }
+
   .conteudo {
-    padding-inline: 1rem;
+    padding: 1.25rem 1rem 2rem;
   }
 }

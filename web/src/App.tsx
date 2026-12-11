@@ -137,6 +137,7 @@ export function App() {
       {painel?.tipo === 'simulacao' && (
         <PainelLateral
           titulo="Simular publicação"
+          largura="estreita"
           aoFechar={() => {
             setPainel(null)
           }}

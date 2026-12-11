@@ -125,7 +125,7 @@ describe('lista ao vivo', () => {
     expect(within(detalhe).getByText(EXISTENTE_TARDE.numeroProcesso)).toBeInTheDocument()
     expect(
       await within(detalhe).findByRole('list', { name: 'Linha do tempo do prazo' }),
-    ).toHaveTextContent('2 de janeiro de 2099')
+    ).toHaveTextContent('02/01/2099')
     await userEvent.click(within(detalhe).getByRole('button', { name: 'Fechar' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })

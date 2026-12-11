@@ -1,78 +1,119 @@
+/*
+ * Quatro marcos lado a lado. Cada um desenha o próprio ponto e o trecho de linha até o próximo, com os dias
+ * corridos no meio do trecho. A última coluna só tem o ponto do vencimento.
+ */
 .linha {
   display: grid;
-  margin: 0.25rem 0 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
 }
 
 .marco {
-  position: relative;
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr);
-  column-gap: 0.75rem;
-  padding-bottom: 1rem;
+  align-content: start;
+  gap: 0.125rem;
+  min-width: 0;
 }
 
-/* O fio que liga os marcos passa pelo centro dos números. */
-.marco::before {
+.trilho {
+  display: flex;
+  align-items: center;
+  height: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.trilho::after {
   content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(1rem - 1px);
-  width: 2px;
-  background: var(--linha);
+  flex: 1;
+  order: 2;
+  height: 1px;
+  background: var(--borda-forte);
 }
 
-.marco:first-child::before {
-  top: 1rem;
-}
-
-.marco[data-ultimo]::before {
-  bottom: auto;
-  height: 1rem;
-}
-
-.intervalo {
-  grid-column: 2;
-  margin: -0.25rem 0 0.5rem;
-  font-size: var(--t-0);
-  color: var(--tinta-suave);
+.marco[data-tipo='vencimento'] .trilho::after {
+  content: none;
 }
 
 .ponto {
-  position: relative;
-  grid-column: 1;
-  grid-row: span 3;
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border: 2px solid var(--tinta);
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--borda-forte);
   border-radius: 50%;
-  background: var(--folha);
-  font-size: var(--t-1);
-  font-stretch: 75%;
-  font-weight: 700;
+  background: var(--superficie);
 }
 
-.marco[data-ultimo] .ponto {
-  border-color: var(--caneta);
-  background: var(--caneta);
-  color: var(--folha);
+.marco[data-tipo='inicio'] .ponto {
+  border-color: var(--destaque);
+}
+
+.marco[data-tipo='vencimento'] .ponto {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-color: var(--destaque);
+  background: var(--destaque);
+}
+
+.intervalo {
+  order: 1;
+  flex: none;
+  padding-inline: 0.5rem;
+  font-size: var(--t-0);
+  color: var(--texto-3);
+  white-space: nowrap;
+}
+
+/* O trecho de linha fica dos dois lados do intervalo. */
+.trilho::before {
+  content: '';
+  order: 0;
+  flex: 1;
+  height: 1px;
+  margin-left: 0.25rem;
+  background: var(--borda-forte);
+}
+
+.marco[data-tipo='vencimento'] .trilho::before {
+  content: none;
+}
+
+.ponto {
+  order: -1;
 }
 
 .nome {
-  grid-column: 2;
-  font-weight: 650;
-  line-height: 1.3;
+  padding-right: 0.5rem;
+  font-size: var(--t-1);
+  font-weight: 500;
+}
+
+.marco[data-tipo='vencimento'] .nome {
+  color: var(--destaque);
 }
 
 .data {
-  grid-column: 2;
   font-size: var(--t-1);
+  white-space: nowrap;
 }
 
-.explicacao {
-  grid-column: 2;
-  font-size: var(--t-0);
-  color: var(--tinta-suave);
+.semana {
+  color: var(--texto-3);
+}
+
+@media (width < 44rem) {
+  .linha {
+    grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)) auto;
+  }
+
+  .nome,
+  .data {
+    font-size: var(--t-0);
+  }
+
+  .semana {
+    display: none;
+  }
+
+  .intervalo {
+    padding-inline: 0.25rem;
+  }
 }
