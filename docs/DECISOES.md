@@ -454,6 +454,7 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 - **Decisão:** o registro de conexões, o envio, o heartbeat e a rota `GET /api/stream/prazos` ficam juntos em `adapter.out.sse`.
 - **Alternativa descartada:** a rota em `adapter.in.web` e o envio em `adapter.out.sse`.
 - **Motivo:** a rota e o envio compartilham o registro de conexões abertas. Separados, um adaptador dependeria do outro, o que a regra do ArchUnit proíbe. O CORS de `/api/**`, configurado em `adapter.in.web`, vale também para a rota do SSE.
+- **Atualização:** na fase 6 o adaptador passou para `adapter.sse`, com a exceção declarada no ArchUnit.
 
 ### Estratégia do SSE
 
@@ -470,8 +471,7 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
   - as conexões ficam na memória de cada instância, e o evento chega só aos clientes conectados à instância que consumiu a mensagem;
   - com mais de uma instância no mesmo grupo de consumidores, cada cliente veria só parte dos prazos novos;
   - escalar exigiria que cada instância recebesse todos os eventos, com um grupo de consumidores por instância ou um canal como o `LISTEN/NOTIFY` do Postgres;
-  - o projeto roda com uma instância;
-  - o envio acontece na thread do consumidor Kafka, então um cliente lento pode atrasar o consumo; com o volume do projeto isso não aparece.
+  - o projeto roda com uma instância.
 
 ### CORS por variável de ambiente
 
@@ -493,3 +493,32 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
   - O cliente SSE dos testes usa o `HttpClient` do JDK e interpreta o formato `text/event-stream`.
 - **Alternativa descartada:** falhar antes da transação, esperar um tempo fixo ou usar um cliente SSE de biblioteca.
 - **Motivo:** a falha depois do agendamento é o único jeito de provar que o envio espera o commit. Uma falha antes da transação passaria mesmo com o envio imediato. A mesma chave leva as mensagens à mesma partição, consumida em ordem, então a chegada do sentinela prova que as anteriores terminaram, sem `Thread.sleep`. O cliente do JDK evita dependência nova.
+
+## Fase 6: Painel
+
+### Envio SSE assíncrono com fila por cliente
+
+- **Decisão:** cada conexão SSE tem uma fila limitada, de 256 eventos por padrão em `SSE_FILA_POR_CLIENTE`. Quem publica, como a thread do consumidor Kafka ou a do heartbeat, só coloca o evento já montado na fila de cada conexão, sem esperar. Um executor próprio, de threads virtuais, esvazia cada fila com no máximo uma tarefa por conexão, o que mantém a ordem. Um cliente que enche a fila é desconectado na hora, e ao reconectar busca a lista pela API. As métricas `notificacao.sse.conexoes` e `notificacao.sse.desconexoes`, com o motivo, ficam no Actuator.
+- **Alternativa descartada:** enviar na thread do consumidor, como na fase 5, ou um pool fixo de threads comuns.
+- **Motivo:** um envio para um cliente que não lê o stream bloqueia até o tempo de escrita do servidor esgotar, e na thread do consumidor isso parava a entrega para todos. Com a fila limitada, a memória por cliente tem teto e um cliente travado não segura ninguém. Threads virtuais deixam um envio bloqueado custar pouco, e o Tomcat e o Spring usam travas que não prendem a thread de plataforma. O teste de integração com um cliente que para de ler mostrou que o consumo segue normal, e o mesmo teste falha quando o envio volta a ser síncrono.
+
+### Evento SSE montado uma vez
+
+- **Decisão:** o evento é montado uma vez, num conjunto imutável de partes, e o mesmo conjunto vai para a fila de todas as conexões.
+- **Alternativa descartada:** passar o `SseEventBuilder` para cada conexão.
+- **Motivo:** o `build()` do `SseEventBuilder` do Spring acrescenta uma quebra de linha a cada chamada, e reaproveitar o builder corromperia o evento a partir do segundo cliente.
+
+### Conexões SSE encerradas antes do desligamento gracioso
+
+- **Decisão:** o canal SSE implementa `SmartLifecycle` na fase padrão e encerra as conexões abertas antes do desligamento gracioso do servidor web.
+- **Alternativa descartada:** encerrar as conexões no `@PreDestroy`, como na fase 5.
+- **Motivo:** o desligamento gracioso espera as requisições ativas, e cada conexão SSE é uma requisição ativa. Com o encerramento no `@PreDestroy`, que roda depois, o serviço esperava o limite de 30 segundos da fase para desligar sempre que havia um cliente conectado. O sintoma apareceu como o Surefire matando a JVM dos testes.
+
+### Adaptador SSE de entrada e de saída
+
+- **Decisão:** a rota de inscrição, o registro de conexões, a fila e o envio ficam em `adapter.sse`, fora de `adapter.in` e `adapter.out`. O `ArquiteturaTest` do notificacao-service declara essa exceção de forma explícita, e só para esse pacote:
+  - uma regra exige que todo adaptador fique em `adapter.in.<nome>`, `adapter.out.<nome>` ou `adapter.sse`;
+  - a regra de fatias usa uma atribuição própria, em que `adapter.sse` é uma fatia como as outras e continua proibido de depender de outro adaptador e de ser usado por eles.
+- **Alternativa descartada:** manter o pacote em `adapter.out.sse` com o controller dentro, ou separar a rota em `adapter.in.web`.
+- **Motivo:** o SSE é um adaptador de entrada e de saída ao mesmo tempo: o cliente se inscreve e recebe os eventos pela mesma conexão. Em `adapter.out` o nome escondia a rota de entrada. Separados, os dois lados dependeriam um do outro. Com a regra antiga, um pacote fora do padrão `adapter.(*).(*)` ficaria sem nenhuma verificação de fatia; a atribuição explícita fecha essa brecha, e classes temporárias violando cada regra confirmaram que elas falham.
+
