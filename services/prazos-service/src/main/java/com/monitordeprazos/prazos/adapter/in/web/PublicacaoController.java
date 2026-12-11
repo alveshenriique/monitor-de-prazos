@@ -1,5 +1,6 @@
 package com.monitordeprazos.prazos.adapter.in.web;
 
+import com.monitordeprazos.prazos.application.port.in.Canal;
 import com.monitordeprazos.prazos.application.port.in.RegistrarPublicacaoCommand;
 import com.monitordeprazos.prazos.application.port.in.RegistrarPublicacaoUseCase;
 import com.monitordeprazos.prazos.application.port.in.ResultadoDoRegistro;
@@ -31,22 +32,26 @@ class PublicacaoController {
 
     @PostMapping
     @Operation(summary = "Registra uma publicação e calcula o prazo",
-            description = "Repetir a requisição com a mesma Idempotency-Key devolve o prazo já calculado, sem recalcular.")
+            description = "Repetir a requisição com a mesma Idempotency-Key e o mesmo conteúdo devolve o prazo já "
+                    + "calculado, sem recalcular. A mesma chave com outro conteúdo responde 422.")
     @ApiResponse(responseCode = "201", description = "Prazo calculado e registrado")
     @ApiResponse(responseCode = "200", description = "Chave já processada; devolve o prazo existente")
     @ApiResponse(responseCode = "400", description = "Requisição malformada ou sem Idempotency-Key")
-    @ApiResponse(responseCode = "422", description = "Violação de regra de negócio")
+    @ApiResponse(responseCode = "422",
+            description = "Violação de regra de negócio, ou Idempotency-Key já usada com outro conteúdo")
     ResponseEntity<PrazoResponse> registrar(
             @Parameter(description = "Identifica o pedido entre reenvios. De 1 a 255 caracteres.", required = true)
             @RequestHeader(name = CABECALHO_IDEMPOTENCIA, required = false) String chave,
             @Valid @RequestBody RegistrarPublicacaoRequest corpo) {
-        var comando = new RegistrarPublicacaoCommand(
-                corpo.numeroProcesso(), corpo.dataDisponibilizacao(), corpo.prazoEmDias(), validar(chave));
+        var comando = new RegistrarPublicacaoCommand(Canal.API, validar(chave),
+                corpo.numeroProcesso(), corpo.dataDisponibilizacao(), corpo.prazoEmDias());
         return switch (registrarPublicacao.registrar(comando)) {
             case ResultadoDoRegistro.Novo(var prazo) -> ResponseEntity
                     .created(URI.create("/api/prazos/" + prazo.id()))
                     .body(PrazoResponse.de(prazo));
             case ResultadoDoRegistro.Repetido(var prazo) -> ResponseEntity.ok(PrazoResponse.de(prazo));
+            case ResultadoDoRegistro.ChaveReutilizada ignorado ->
+                    throw new ChaveDeIdempotenciaReutilizadaException(chave);
         };
     }
 

@@ -14,7 +14,8 @@ import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
  * Tratamento de erro dos consumidores.
  *
  * <ul>
- *   <li>Mensagem malformada ou com violação de regra de negócio vai direto para {@code <tópico>.dlt}.
+ *   <li>Mensagem malformada, com violação de regra de negócio ou com eventId já usado para outro conteúdo
+ *       vai direto para {@code <tópico>.dlt}.
  *   <li>Qualquer outra falha é tratada como transitória: novas tentativas com backoff exponencial
  *       e, esgotadas as tentativas, envio para {@code <tópico>.dlt}.
  * </ul>
@@ -38,7 +39,8 @@ class ConsumidorKafkaConfig {
         backOff.setMultiplier(retry.multiplicador());
         backOff.setMaxInterval(retry.intervaloMaximo().toMillis());
         var handler = new DefaultErrorHandler(recoverer, backOff);
-        handler.addNotRetryableExceptions(MensagemInvalidaException.class, DominioException.class);
+        handler.addNotRetryableExceptions(
+                MensagemInvalidaException.class, EventIdReutilizadoException.class, DominioException.class);
         return handler;
     }
 }
