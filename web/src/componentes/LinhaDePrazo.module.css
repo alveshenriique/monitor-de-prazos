@@ -1,0 +1,136 @@
+.item + .item {
+  border-top: 1px solid var(--linha);
+}
+
+.linha {
+  position: relative;
+  display: grid;
+  grid-template-columns: 5.5rem 11rem minmax(14rem, 1fr) 11rem 7rem;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.linha:hover {
+  background: color-mix(in srgb, var(--caneta) 4%, var(--folha));
+}
+
+.linha:focus-visible {
+  position: relative;
+  z-index: 1;
+  border-radius: 0;
+}
+
+.vencimento {
+  display: grid;
+  line-height: 1.1;
+}
+
+.dia {
+  font-size: var(--t-3);
+  font-stretch: 75%;
+  font-weight: 700;
+}
+
+.semana {
+  font-size: var(--t-0);
+  color: var(--tinta-suave);
+}
+
+.urgencia {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.descricao {
+  font-size: var(--t-0);
+  color: var(--tinta-suave);
+}
+
+.processo {
+  font-size: var(--t-2);
+  font-weight: 550;
+  letter-spacing: 0.01em;
+}
+
+.detalhe {
+  font-size: var(--t-1);
+  color: var(--tinta-suave);
+}
+
+.etiquetaNovo {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  padding: 0 0.375rem;
+  border-radius: var(--raio-pequeno);
+  background: var(--marca-texto);
+  font-size: var(--t-0);
+  font-weight: 650;
+}
+
+/* O prazo recém-chegado ganha um traço de marca-texto que se apaga devagar. */
+.item[data-novo] .linha {
+  animation: marcaTexto 4s ease-out both;
+}
+
+@keyframes marcaTexto {
+  0% {
+    background: var(--marca-texto);
+    clip-path: inset(0 100% 0 0);
+  }
+
+  12% {
+    background: var(--marca-texto);
+    clip-path: inset(0 0 0 0);
+  }
+
+  100% {
+    background: transparent;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@media (width < 72rem) {
+  .linha {
+    grid-template-columns: 5.5rem 10rem minmax(0, 1fr);
+  }
+
+  .detalhe {
+    display: none;
+  }
+}
+
+@media (width < 40rem) {
+  .linha {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-areas:
+      'vencimento urgencia'
+      'vencimento processo';
+    gap: 0.375rem 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .vencimento {
+    grid-area: vencimento;
+    align-self: start;
+  }
+
+  .urgencia {
+    grid-area: urgencia;
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: start;
+    gap: 0.5rem;
+  }
+
+  .processo {
+    grid-area: processo;
+    font-size: var(--t-1);
+  }
+}

@@ -1,0 +1,107 @@
+.lista {
+  border: 1px solid var(--linha);
+  border-radius: 0 0 var(--raio) var(--raio);
+  background: var(--folha);
+  overflow: hidden;
+}
+
+.cabecalho {
+  display: grid;
+  grid-template-columns: 5.5rem 11rem minmax(14rem, 1fr) 11rem 7rem;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--linha);
+  border-bottom: 0;
+  border-radius: var(--raio) var(--raio) 0 0;
+  background: color-mix(in srgb, var(--linha) 35%, var(--folha));
+  font-size: var(--t-0);
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+
+.estado {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 2rem 1.5rem;
+  border: 1px dashed var(--linha-forte);
+  border-radius: var(--raio);
+  background: var(--folha);
+}
+
+.estado h2 {
+  font-size: var(--t-3);
+  font-stretch: 85%;
+  font-weight: 700;
+}
+
+.estado p {
+  max-width: 60ch;
+  color: var(--tinta-suave);
+}
+
+.estado button {
+  margin-top: 0.5rem;
+}
+
+.erro {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--urg-vencido) 40%, transparent);
+}
+
+.erro h2 {
+  color: var(--urg-vencido);
+}
+
+.esqueleto {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.esqueleto li {
+  height: 2.75rem;
+  border-radius: var(--raio-pequeno);
+  background: linear-gradient(90deg, var(--papel), var(--linha), var(--papel));
+  background-size: 200% 100%;
+  animation: brilho 1.4s linear infinite;
+}
+
+@keyframes brilho {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  font-size: var(--t-1);
+}
+
+@media (width < 72rem) {
+  .cabecalho {
+    grid-template-columns: 5.5rem 10rem minmax(0, 1fr);
+  }
+
+  .cabecalho span:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@media (width < 40rem) {
+  .cabecalho {
+    display: none;
+  }
+
+  .lista {
+    border-radius: var(--raio);
+  }
+
+  .paginacao {
+    justify-content: space-between;
+  }
+}
