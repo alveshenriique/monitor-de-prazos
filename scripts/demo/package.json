@@ -1,0 +1,9 @@
+{
+  "name": "monitor-de-prazos-demo",
+  "private": true,
+  "description": "Grava as demonstrações do painel para os GIFs do README. Usado por scripts/gravar-demo.sh.",
+  "type": "module",
+  "devDependencies": {
+    "playwright": "1.59.1"
+  }
+}

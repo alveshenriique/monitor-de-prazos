@@ -136,19 +136,20 @@ O notificacao-service registra o `eventId` e grava o prazo monitorado na mesma t
 
 ## 7. Fases
 
-Cada fase vive numa branch própria, termina com build e testes verdes e só segue após revisão do Henrique.
+Cada fase vive numa branch própria, termina com build e testes verdes e só segue após revisão do Henrique. Todas as fases estão concluídas.
 
-| Fase | Entrega | Critério de pronto |
-|---|---|---|
-| 1. Fundação | Monorepo, Docker Compose com Kafka, Kafka UI e Postgres, esqueleto dos dois serviços com health check, Flyway e CI | `docker compose up` sobe tudo e o CI passa |
-| 2. Núcleo de prazos | Domínio puro com as regras da seção 4, testes parametrizados e ArchUnit | Todas as regras cobertas por teste |
-| 3. Entrada e persistência | Adaptador REST, consumidor Kafka idempotente, persistência JPA e tabela outbox | Publicação via REST e via Kafka gera prazo no banco |
-| 4. Publicação confiável | Relay da outbox, evento PrazoCalculado, retry e DLT, testes ponta a ponta com Testcontainers | Teste prova que nenhum evento se perde nem duplica |
-| 5. Notificação | notificacao-service consumindo, persistindo e enviando via SSE | Evento publicado aparece no endpoint SSE |
-| 6. Painel | Front React com lista ao vivo, urgência e botão de simulação | Fluxo completo visível no navegador |
-| 7. Vitrine | README, diagrama, GIF da demo, docs finais e post do LinkedIn | Repositório público e post publicado |
+| Fase | Entrega | Critério de pronto | Situação |
+|---|---|---|---|
+| 1. Fundação | Monorepo, Docker Compose com Kafka, Kafka UI e Postgres, esqueleto dos dois serviços com health check, Flyway e CI | `docker compose up` sobe tudo e o CI passa | Concluída |
+| 2. Núcleo de prazos | Domínio puro com as regras da seção 4, testes parametrizados e ArchUnit | Todas as regras cobertas por teste | Concluída |
+| 3. Entrada e persistência | Adaptador REST, consumidor Kafka idempotente, persistência JPA e tabela outbox | Publicação via REST e via Kafka gera prazo no banco | Concluída |
+| 4. Publicação confiável | Relay da outbox, evento PrazoCalculado, retry e DLT, testes ponta a ponta com Testcontainers | Teste prova que nenhum evento se perde nem duplica | Concluída |
+| 5. Notificação | notificacao-service consumindo, persistindo e enviando via SSE | Evento publicado aparece no endpoint SSE | Concluída |
+| 6. Painel | Front React com lista ao vivo, urgência e botão de simulação | Fluxo completo visível no navegador | Concluída |
+| 6b. Redesign do painel | Direção visual sóbria, calendário com o recesso e capturas novas | Painel revisado no notebook e no celular | Concluída |
+| 7. Vitrine | README, diagrama, GIF da demo, docs finais e post do LinkedIn | Repositório público e post publicado | Concluída |
 
-Estimativa total: duas a três semanas.
+Estimativa inicial: duas a três semanas.
 
 ## 8. Documentação final
 

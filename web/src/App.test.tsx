@@ -87,6 +87,75 @@ describe('lista ao vivo', () => {
     ])
   })
 
+  it('não perde o prazo que chega pelo SSE enquanto a lista ainda está sendo buscada', async () => {
+    const novo = prazo('0800012-61.2027.4.03.8100', '2099-03-01')
+    let entregarListaAntiga: (resposta: Response) => void = () => {}
+    let buscasDaLista = 0
+    fetch.mockImplementation((url) => {
+      const endereco = enderecoDe(url)
+      if (endereco.includes('tamanho=1&')) {
+        return Promise.resolve(respostaJson({ ...pagina([]), totalItens: 3 }))
+      }
+      buscasDaLista++
+      if (buscasDaLista === 1) {
+        return new Promise<Response>((resolver) => {
+          entregarListaAntiga = resolver
+        })
+      }
+      return Promise.resolve(respostaJson(pagina([EXISTENTE_CEDO, novo, EXISTENTE_TARDE])))
+    })
+    renderizarComConsultas(<App />)
+    await waitFor(() => {
+      expect(buscasDaLista).toBe(1)
+    })
+
+    EventSourceFalso.ultima().emitir('prazo-monitorado', novo, crypto.randomUUID())
+    entregarListaAntiga(respostaJson(pagina([EXISTENTE_CEDO, EXISTENTE_TARDE])))
+
+    const linhaNova = (await screen.findByText(novo.numeroProcesso)).closest('li')
+    expect(linhaNova).toHaveAttribute('data-novo', 'true')
+    expect(linhas()).toHaveLength(3)
+  })
+
+  it('não perde o prazo que chega pelo SSE durante uma nova busca da lista', async () => {
+    const novo = prazo('0800012-61.2027.4.03.8100', '2099-03-01')
+    let entregarListaAntiga: (resposta: Response) => void = () => {}
+    let buscasDaLista = 0
+    fetch.mockImplementation((url) => {
+      const endereco = enderecoDe(url)
+      if (endereco.includes('tamanho=1&')) {
+        return Promise.resolve(respostaJson({ ...pagina([]), totalItens: 3 }))
+      }
+      buscasDaLista++
+      if (buscasDaLista === 2) {
+        return new Promise<Response>((resolver) => {
+          entregarListaAntiga = resolver
+        })
+      }
+      const itens =
+        buscasDaLista === 1
+          ? [EXISTENTE_CEDO, EXISTENTE_TARDE]
+          : [EXISTENTE_CEDO, novo, EXISTENTE_TARDE]
+      return Promise.resolve(respostaJson(pagina(itens)))
+    })
+    renderizarComConsultas(<App />)
+    await screen.findByText(EXISTENTE_CEDO.numeroProcesso)
+    const conexao = EventSourceFalso.ultima()
+    conexao.abrir()
+    await waitFor(() => {
+      expect(buscasDaLista).toBe(2)
+    })
+
+    conexao.emitir('prazo-monitorado', novo, crypto.randomUUID())
+    entregarListaAntiga(respostaJson(pagina([EXISTENTE_CEDO, EXISTENTE_TARDE])))
+
+    await waitFor(() => {
+      expect(buscasDaLista).toBe(3)
+    })
+    expect(await screen.findByText(novo.numeroProcesso)).toBeInTheDocument()
+    expect(linhas()).toHaveLength(3)
+  })
+
   it('não repete um prazo que já está na lista', async () => {
     renderizarComConsultas(<App />)
     await screen.findByText(EXISTENTE_CEDO.numeroProcesso)

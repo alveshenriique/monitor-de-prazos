@@ -2,7 +2,7 @@
 
 Regras usadas pelo prazos-service para calcular o vencimento de um prazo a partir da disponibilização de uma intimação no Diário da Justiça eletrônico, o DJe.
 
-Esta é uma versão simplificada das regras do CPC. Ela serve para demonstrar o cálculo e precisa ser revisada por uma advogada antes da publicação do repositório. O código fica em `services/prazos-service`, nos pacotes `domain.model` e `domain.service`.
+Esta é uma versão simplificada das regras do CPC. Ela serve para demonstrar o cálculo, não substitui a conferência de um advogado e precisa de revisão jurídica antes de qualquer uso real. O código fica em `services/prazos-service`, nos pacotes `domain.model` e `domain.service`.
 
 Sempre que uma regra admite mais de uma leitura, o sistema escolhe a que produz o vencimento mais cedo. Um prazo calculado nunca deve vencer depois do correto.
 
