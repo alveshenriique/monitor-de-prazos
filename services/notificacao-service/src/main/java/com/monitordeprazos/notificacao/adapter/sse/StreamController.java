@@ -1,6 +1,7 @@
 package com.monitordeprazos.notificacao.adapter.sse;
 
 import io.swagger.v3.oas.annotations.Operation;
+import java.io.IOException;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,7 +27,7 @@ class StreamController {
                     PrazoCalculado no campo id e o prazo com a urgência de hoje no campo data. Comentários de \
                     heartbeat mantêm a conexão viva. Eventos perdidos durante uma desconexão não são reenviados: \
                     ao reconectar, o cliente busca a lista em GET /api/prazos-monitorados.""")
-    SseEmitter prazos() {
+    SseEmitter prazos() throws IOException {
         return canal.conectar();
     }
 }

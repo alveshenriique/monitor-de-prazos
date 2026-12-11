@@ -1,6 +1,7 @@
 package com.monitordeprazos.notificacao;
 
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.UUID;
 
 /**
@@ -16,6 +17,19 @@ public final class EventosDeTeste {
 
     public static PrazoCalculadoDeTeste prazoCalculado(String numeroProcesso, LocalDate vencimento) {
         return prazoCalculado(numeroProcesso, vencimento, 1);
+    }
+
+    /**
+     * Evento grande, com uma lista longa de dias desconsiderados repetidos, para encher buffers de rede.
+     */
+    public static PrazoCalculadoDeTeste prazoCalculadoGrande(String numeroProcesso, LocalDate vencimento, int dias) {
+        var evento = prazoCalculado(numeroProcesso, vencimento);
+        String dia = "{ \"data\": \"%s\", \"motivo\": \"FIM_DE_SEMANA\", \"descricao\": \"Sábado\" }"
+                .formatted(vencimento.minusDays(6));
+        String lista = String.join(", ", Collections.nCopies(dias, dia));
+        String json = evento.json()
+                .replace("\"diasDesconsiderados\": [", "\"diasDesconsiderados\": [" + lista + ", ");
+        return new PrazoCalculadoDeTeste(evento.eventId(), evento.prazoId(), numeroProcesso, json);
     }
 
     public static PrazoCalculadoDeTeste prazoCalculado(String numeroProcesso, LocalDate vencimento, int versao) {

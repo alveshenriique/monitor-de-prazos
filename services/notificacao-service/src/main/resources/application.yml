@@ -44,6 +44,9 @@ notificacao:
     duracao-maxima-da-conexao: ${SSE_DURACAO_MAXIMA_DA_CONEXAO:30m}
     intervalo-do-heartbeat: ${SSE_INTERVALO_DO_HEARTBEAT:15s}
     espera-para-reconectar: ${SSE_ESPERA_PARA_RECONECTAR:3s}
+    # Eventos que podem esperar envio para um cliente. Quem enche a fila é desconectado e, ao reconectar,
+    # busca a lista pela API.
+    fila-por-cliente: ${SSE_FILA_POR_CLIENTE:256}
   cors:
     # Origens separadas por vírgula. Vazio desliga o CORS.
     origens-permitidas: ${CORS_ORIGENS_PERMITIDAS:}
@@ -56,7 +59,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
   endpoint:
     health:
       probes:
