@@ -612,15 +612,21 @@ Registro das decisões técnicas relevantes, com a alternativa descartada e o mo
 
 ### Calendário com faixas para períodos
 
-- **Decisão:** os dias contados têm fundo na cor de destaque e o número de ordem da contagem; o vencimento tem fundo cheio e um anel. Os dias que não contam ficam em cinza claro, sem hachura, com o motivo no tooltip, no texto para leitor de tela e, quando estão isolados, numa abreviação discreta. Três ou mais dias seguidos fora da contagem com algum motivo além do fim de semana formam um período, mostrado como uma faixa contínua com um rótulo só por mês, como Recesso forense, 22/12 a 20/01. O motivo do período é o que mais aparece nele, sem contar os fins de semana. As semanas sem nenhum dia do prazo não aparecem.
+- **Decisão:** os dias contados têm fundo na cor de destaque e o número de ordem da contagem; o vencimento tem fundo cheio e um anel. Os dias que não contam ficam em cinza claro, sem hachura, com o motivo no tooltip, no texto para leitor de tela e, quando estão isolados, numa abreviação discreta. Três ou mais dias seguidos fora da contagem com algum motivo além do fim de semana formam um período, mostrado como uma faixa contínua com um rótulo só por mês, como Recesso forense, 20/12 a 20/01. O motivo do período é o que mais aparece nele, sem contar os fins de semana. No recesso, o rótulo traz o período legal, de 20 de dezembro a 20 de janeiro, pela mesma regra do `CalendarioForense` do prazos-service, espelhada em `dominio/recesso.ts`; a faixa desenhada pode começar depois, quando o início do recesso cai num fim de semana ou no dia da publicação. Nos outros motivos, o rótulo usa o primeiro e o último dia da faixa. Um feriado dentro da faixa mostra a abreviação fer., porque conta como feriado e não como recesso. As semanas sem nenhum dia do prazo não aparecem.
 - **Alternativa descartada:** repetir o motivo em cada célula, como na fase 6, ou recolher as semanas inteiras do recesso numa linha só.
 - **Motivo:** no recesso, o mesmo rótulo repetido trinta vezes escondia o que importa, que são os poucos dias contados. A faixa diz a mesma coisa uma vez. Recolher semanas deixaria de ser um calendário e esconderia os dias do Natal e do Ano Novo dentro do período. As semanas fora do prazo só ocupavam altura.
 
 ### Frase que resume o prazo
 
-- **Decisão:** acima do calendário, uma frase gerada a partir dos dias do prazo, como 5 dias úteis contados entre 21/01 e 27/01. Da disponibilização ao vencimento, 34 dias não contaram: 20 de recesso, 12 de fim de semana e 2 feriados. A contagem inclui todos os dias desconsiderados que o prazos-service informou, os feriados nacionais e forenses entram juntos e os motivos vão do maior para o menor.
+- **Decisão:** acima do calendário, uma frase gerada a partir dos dias do prazo, como 5 dias úteis contados entre 21/01 e 27/01. Da disponibilização ao vencimento, 34 dias não contaram: 20 de recesso, 12 de fim de semana e 2 feriados. A contagem inclui todos os dias desconsiderados que o prazos-service informou, os feriados nacionais e forenses entram juntos e os motivos vão do maior para o menor. Quando uma faixa tem dias de outro motivo, a frase explica, como em Dentro do recesso, Natal e Confraternização Universal contam como feriados e 8 dias como fim de semana, para a soma bater com a faixa vista no calendário.
 - **Alternativa descartada:** uma legenda com a contagem de cada motivo, como na fase 6.
 - **Motivo:** a frase explica o cálculo em linguagem corrente, que é o que o advogado precisa conferir. A legenda passa a explicar só os tipos de dia.
+
+### Título do erro do formulário
+
+- **Decisão:** qualquer erro do prazos-service no formulário tem o título Não foi possível registrar a publicação. O detalhe e as mensagens junto de cada campo continuam vindo do Problem Details; sem conexão, o título segue sendo Sem conexão com o prazos-service.
+- **Alternativa descartada:** mostrar o título do Problem Details, como Regra de negócio violada.
+- **Motivo:** o título do Problem Details é escrito para quem integra a API, não para quem usa o painel. O título fixo diz o que aconteceu, e o detalhe e os campos dizem o que corrigir.
 
 ### Urgência no fuso de São Paulo
 
